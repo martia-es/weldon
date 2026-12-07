@@ -59,6 +59,16 @@ weldon --resume [id]  # pick a past conversation of this folder and continue it
 
 The first `weldon` run starts the setup by itself if there is no configuration.
 
+### Pre-commit hook
+
+To run `npm run typecheck` and `npm test` before each commit, install the hook once from the repository root:
+
+```bash
+sh scripts/install-hooks.sh
+```
+
+This writes `.git/hooks/pre-commit`. If either check fails, the commit is cancelled.
+
 `weldon init` writes `.weldon/methodology.md` from the default methodology, your personal one (`~/.weldon/methodology.md`) or your answers to a few questions. It suggests the checks found in `package.json` and offers to add `.weldon/` to `.gitignore`.
 
 Weldon works on the folder it is started from, which must be a Git repository with at least one commit.
