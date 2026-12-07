@@ -11,9 +11,25 @@ How Weldon works: you describe a change, agree on what "done" means, and only th
   2. Approve    When the definition is ready a menu appears: approve it and the agent builds it.
   3. Accept     Weldon runs the checks, shows the diff, and you accept or reject.
 
+Type / to pick a command.
 Commands: /board (list tasks)  /task <id> (open one)  /help  /quit  Ctrl+C (stop a reply)
 Ctrl+O or /details expands the steps the agent took.
 If you dismissed a menu, /approve brings it back.`;
+
+/** Commands that make sense now, for the menu that opens with "/". */
+export function commands(task: Task | undefined, openTasks: number): { value: string; label: string }[] {
+  const status = task?.meta.status;
+  const all: [string, string, boolean][] = [
+    ["/approve", "review and decide on the current task", status === "definition" || status === "todo" || status === "verify"],
+    ["/reject", "send the result back with a reason", status === "verify"],
+    ["/task", "open a task", openTasks > 0],
+    ["/board", "list tasks", true],
+    ["/details", "expand the agent's last steps", true],
+    ["/help", "how Weldon works", true],
+    ["/quit", "exit", true],
+  ];
+  return all.filter(([, , available]) => available).map(([name, text]) => ({ value: name, label: `${name.padEnd(10)}${text}` }));
+}
 
 /** Short example shown inside the empty input box. */
 export function placeholder(task: Task | undefined): string {

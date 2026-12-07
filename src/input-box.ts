@@ -13,7 +13,8 @@ export async function boxedQuestion(terminal: Interface, status: string, placeho
   const label = `── ${status} `.slice(0, columns - 1);
   out.write(`\n${styleText("gray", label.padEnd(columns - 1, "─"))}\n`);
 
-  const answer = terminal.question(styleText("cyan", PROMPT));
+  const menu = new AbortController();
+  const answer = terminal.question(styleText("cyan", PROMPT), { signal: menu.signal });
   const hint = () => {
     // Also erases the placeholder once something is typed.
     if (terminal.cursor === terminal.line.length) clearLine(out, 1);
@@ -28,6 +29,8 @@ export async function boxedQuestion(terminal: Interface, status: string, placeho
       terminal.prompt(true);
     }
     if (key?.name !== "return" && key?.name !== "enter") hint();
+    // A lone "/" opens the command menu. Checked later, so that pasting a path does not.
+    setImmediate(() => terminal.line === "/" && menu.abort());
   };
   hint();
   process.stdin.on("keypress", onKey);
@@ -36,6 +39,10 @@ export async function boxedQuestion(terminal: Interface, status: string, placeho
     // The placeholder must not stay behind an empty answer.
     if (!text) clearLine(out, 0);
     return text;
+  } catch (error) {
+    if (!menu.signal.aborted) throw error;
+    out.write("\n");
+    return "/";
   } finally {
     process.stdin.off("keypress", onKey);
   }
