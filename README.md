@@ -54,7 +54,7 @@ weldon setup          # model, API key and, optionally, a personal methodology
 cd /path/to/your/project
 weldon init           # methodology and checks for this project
 weldon
-weldon --resume [id]  # continue the last session of this folder, or a given one
+weldon --resume [id]  # pick a past conversation of this folder and continue it
 ```
 
 The first `weldon` run starts the setup by itself if there is no configuration.
@@ -69,7 +69,7 @@ A full journey:
 2. When the definition is ready, choose **Approve and build**. The agent edits, commits and moves the task to Verify.
 3. Weldon runs the checks, shows the diff and asks you to **Accept** (Done) or **Reject** with a reason.
 
-If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
+Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
 
 ### Manual configuration
 

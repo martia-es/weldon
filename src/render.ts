@@ -1,5 +1,6 @@
 // Keeps the conversation readable: one activity line while the agent works, then only its answer.
 import { styleText } from "node:util";
+import type { Message } from "./provider.ts";
 
 const width = () => Math.min(process.stdout.columns || 80, 88);
 
@@ -28,6 +29,22 @@ export function format(markdown: string): string {
   return wrap(markdown.trim().replace(/^#+ /gm, "").replace(/\n{3,}/g, "\n\n"))
     .replace(/\*\*(.+?)\*\*/g, (_, text) => styleText("bold", text))
     .replace(/`([^`\n]+)`/g, (_, text) => styleText("cyan", text));
+}
+
+/** A past conversation as it looked live: what the user wrote and the answers, without the steps. */
+export function history(messages: Message[]): string {
+  return messages
+    .flatMap((message) => {
+      if (message.role === "user") {
+        const text = typeof message.content === "string" ? message.content : "";
+        return text && !text.startsWith("[Weldon]") ? [`${styleText("cyan", "❯")} ${wrap(text).trimStart()}`] : [];
+      }
+      // Text next to a tool call is the model narrating its steps.
+      if (message.role !== "assistant" || message.content.some((block) => block.type === "toolCall")) return [];
+      const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+      return text.trim() ? [format(text)] : [];
+    })
+    .join("\n\n");
 }
 
 const ACTIVITY: Record<string, string> = {

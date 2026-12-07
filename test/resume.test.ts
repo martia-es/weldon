@@ -3,17 +3,23 @@ import { mkdtempSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { findSession, Session } from "../src/agent.ts";
+import { listSessions, Session } from "../src/agent.ts";
+import { history } from "../src/render.ts";
 
-test("resumes the most recent session with its messages", () => {
+test("lists past sessions, most recent first, and replays their messages", () => {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));
-  assert.throws(() => findSession(dir), /no sessions/);
-  new Session(join(dir, "old.jsonl")).add({ role: "user", content: "a", timestamp: 1 });
+  assert.deepEqual(listSessions(dir), []);
+  const old = new Session(join(dir, "old.jsonl"));
+  old.add({ role: "user", content: "add login", timestamp: 1 });
+  old.add({ role: "user", content: "[Weldon] approved", timestamp: 2 });
+  old.add({ role: "user", content: "use email", timestamp: 3 });
   utimesSync(join(dir, "old.jsonl"), 1, 1);
-  new Session(join(dir, "new.jsonl")).add({ role: "user", content: "b", timestamp: 2 });
+  new Session(join(dir, "new.jsonl")).add({ role: "user", content: "b", timestamp: 4 });
 
-  assert.equal(findSession(dir), "new");
-  assert.equal(findSession(dir, "old"), "old");
-  assert.throws(() => findSession(dir, "nope"), /not found/);
-  assert.equal(new Session(join(dir, "old.jsonl")).messages[0]?.content, "a");
+  const [first, second] = listSessions(dir);
+  assert.equal(first?.id, "new");
+  assert.deepEqual([second?.title, second?.last], ["add login", "use email"]);
+  const shown = history(new Session(join(dir, "old.jsonl")).messages);
+  assert.match(shown, /add login[\s\S]*use email/);
+  assert.doesNotMatch(shown, /Weldon/);
 });

@@ -49,13 +49,29 @@ export class Session {
   }
 }
 
-/** Id of the session in `dir` to resume: the requested one or the most recently used. */
-export function findSession(dir: string, id?: string): string {
+export interface SessionSummary {
+  id: string;
+  used: Date;
+  /** What the user first asked for. */
+  title: string;
+  /** What the user wrote last. */
+  last: string;
+}
+
+/** Sessions stored in `dir`, most recently used first. */
+export function listSessions(dir: string): SessionSummary[] {
   const files = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".jsonl")) : [];
-  const used = (file: string) => statSync(join(dir, file)).mtimeMs;
-  const found = id ? files.find((file) => file === `${id}.jsonl`) : files.sort((a, b) => used(b) - used(a))[0];
-  if (!found) throw new Error(id ? `Session not found in this project: ${id}` : "There are no sessions to resume in this project");
-  return found.slice(0, -".jsonl".length);
+  return files
+    .map((file) => {
+      const path = join(dir, file);
+      const asked = new Session(path).messages.flatMap((message) =>
+        message.role === "user" && typeof message.content === "string" && !message.content.startsWith("[Weldon]")
+          ? [message.content.replace(/\s+/g, " ").trim()]
+          : [],
+      );
+      return { id: file.slice(0, -".jsonl".length), used: statSync(path).mtime, title: asked[0] ?? "(no messages)", last: asked.at(-1) ?? "" };
+    })
+    .sort((a, b) => b.used.getTime() - a.used.getTime());
 }
 
 /** Tells the model about something the user did through a command, which it otherwise cannot see. */

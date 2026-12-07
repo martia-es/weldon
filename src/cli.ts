@@ -7,11 +7,11 @@ import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { styleText } from "node:util";
-import { findSession, runTurn, Session } from "./agent.ts";
+import { listSessions, runTurn, Session } from "./agent.ts";
 import { logo, welcome } from "./banner.ts";
 import { dirtyFiles } from "./code-tools.ts";
 import { advance, readyToApprove, reject, type FlowDeps } from "./flow.ts";
-import { HELP, nextStep, placeholder } from "./guide.ts";
+import { commands, HELP, nextStep, placeholder } from "./guide.ts";
 import { runInit } from "./init.ts";
 import { boxedQuestion } from "./input-box.ts";
 import { loadMethodology } from "./methodology.ts";
@@ -19,7 +19,7 @@ import * as clack from "@clack/prompts";
 import { terminalPrompter, type Option } from "./prompt.ts";
 import { loadProvider } from "./provider.ts";
 import { TaskRegistry } from "./registry.ts";
-import { reply } from "./render.ts";
+import { history, reply } from "./render.ts";
 import { runSetup } from "./setup.ts";
 import { openQuestions, serializeTask } from "./task.ts";
 import { activate, activeTask, type Workspace } from "./workspace.ts";
@@ -28,7 +28,7 @@ import { runChecks } from "./verify.ts";
 const root = process.cwd();
 const USAGE = `Usage:
   weldon          start working on the project in this folder
-  weldon --resume [id]  continue the last session in this folder, or the given one
+  weldon --resume [id]  choose a past session of this folder and continue it
   weldon init     choose the methodology for this project
   weldon setup    choose the model, API key and personal methodology`;
 
@@ -55,12 +55,28 @@ const { provider, name } = loadProvider();
 const sessions = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
 let sessionId: string = randomUUID().slice(0, 8);
 if (resume) {
-  try {
-    sessionId = findSession(sessions, process.argv[3]);
-  } catch (error) {
-    console.error((error as Error).message);
+  const past = listSessions(sessions);
+  const wanted = process.argv[3];
+  let chosen = wanted ? past.find((s) => s.id === wanted)?.id : past[0]?.id;
+  if (!chosen) {
+    console.error(wanted ? `Session not found in this project: ${wanted}` : "There are no sessions to resume in this project");
     process.exit(1);
   }
+  if (!wanted && process.stdin.isTTY) {
+    const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
+    const answer = await clack.select<string>({
+      message: "Which conversation do you want to continue?",
+      maxItems: 10,
+      options: past.map((s) => ({
+        value: s.id,
+        label: `${s.used.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}  ${short(s.title)}`,
+        hint: s.last && s.last !== s.title ? `last: ${short(s.last)}` : undefined,
+      })),
+    });
+    if (clack.isCancel(answer)) process.exit(0);
+    chosen = answer;
+  }
+  sessionId = chosen;
 }
 const workspace: Workspace = {
   root,
@@ -148,8 +164,25 @@ const flow: FlowDeps = {
   },
 };
 
+/** The command menu, plus whatever argument the chosen command needs. Empty when dismissed. */
+async function pickCommand(): Promise<string> {
+  const task = activeTask(workspace);
+  const tasks = workspace.registry.list();
+  const command = await menu<string>(() => clack.autocomplete<string>({ message: "Command", options: commands(task, tasks.length) }));
+  if (command === "/task") {
+    const options = tasks.map((t) => ({ value: t.meta.id, label: `${t.meta.id}  ${t.meta.title}`, hint: t.meta.status }));
+    const id = await menu<string>(() => clack.select<string>({ message: "Which task?", options }));
+    return id ? `/task ${id}` : "";
+  }
+  if (command === "/reject") {
+    const why = await menu<string>(() => clack.text({ message: "What is wrong?" }));
+    return why?.trim() ? `/reject ${why.trim()}` : "";
+  }
+  return command ?? "";
+}
+
 console.log(welcome(name, root));
-if (resume) console.log(`Resumed session ${sessionId} (${session.messages.length} messages).`);
+if (resume) console.log(`\n${history(session.messages)}`);
 let shown = "";
 for (;;) {
   const task = activeTask(workspace);
@@ -157,7 +190,8 @@ for (;;) {
   const hint = nextStep(task, workspace.methodology, workspace.registry.list().length);
   if (hint !== shown) console.log(`\n${styleText("cyan", "Next:")} ${(shown = hint)}`);
   const status = `${task ? `${task.meta.id} · ${task.meta.status}` : "no task"} · /help · Ctrl+C to exit`;
-  const input = (await boxedQuestion(terminal, status, placeholder(task), details)).trim();
+  let input = (await boxedQuestion(terminal, status, placeholder(task), details)).trim();
+  if (input === "/" && process.stdin.isTTY) input = await pickCommand();
   const [command, argument] = input.split(/\s+/);
   try {
     if (!input) continue;
