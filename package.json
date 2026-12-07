@@ -9,6 +9,8 @@
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
+    "eval": "node --experimental-strip-types evals/run.ts",
+    "eval:stats": "node --experimental-strip-types evals/stats.ts",
     "start": "node --experimental-strip-types src/cli.ts"
   },
   "dependencies": {

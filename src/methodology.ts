@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { splitFrontmatter } from "./frontmatter.ts";
 import { STATUSES, type Status, type TaskType } from "./task.ts";
 
 export const CONDITIONS = [
@@ -51,13 +52,13 @@ function validateGates(gates: Gates, source: string): void {
 }
 
 export function parseMethodology(text: string, source = "methodology.md"): Methodology {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  if (!match) throw new Error(`${source}: missing frontmatter`);
-  const data = (parse(match[1]!) ?? {}) as Partial<Methodology>;
+  const document = splitFrontmatter(text);
+  if (!document) throw new Error(`${source}: missing frontmatter`);
+  const data = (parse(document.yaml) ?? {}) as Partial<Methodology>;
   if (!data.gates) throw new Error(`${source}: missing "gates"`);
   validateGates(data.gates, source);
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
-  return { checks: data.checks ?? {}, gates: data.gates, types: data.types ?? {}, guidance: match[2]!.trim() };
+  return { checks: data.checks ?? {}, gates: data.gates, types: data.types ?? {}, guidance: document.body.trim() };
 }
 
 /** Project replaces user, which replaces the default. No merging. */

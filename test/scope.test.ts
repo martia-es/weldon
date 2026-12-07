@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
 import { TaskRegistry } from "../src/registry.ts";
-import { runTool, type Workspace } from "../src/tools.ts";
+import { runTool } from "../src/tools/index.ts";
+import type { Workspace } from "../src/workspace.ts";
+import { assumptions } from "../src/task.ts";
 import { approve } from "../src/transitions.ts";
 
 function setup() {
@@ -46,4 +48,8 @@ test("only the approved files can be edited or committed", async () => {
   await call("edit_file", { path: "src/a.js", old_text: "", new_text: "x" });
   writeFileSync(join(root, "other.js"), "written by a command");
   await assert.rejects(call("git_commit", { message: "Change" }), /other\.js/);
+});
+
+test("assumptions are listed for the human", () => {
+  assert.deepEqual(assumptions("## Decisions\n- Assumed: spaces are not empty.\n- Email only.\n"), ["spaces are not empty."]);
 });

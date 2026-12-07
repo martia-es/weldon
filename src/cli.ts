@@ -4,14 +4,14 @@ import { randomUUID } from "node:crypto";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { runTurn, Session } from "./agent.ts";
+import { approvalNotice, runTurn, Session } from "./agent.ts";
 import { dirtyFiles } from "./code-tools.ts";
 import { loadMethodology } from "./methodology.ts";
 import { loadProvider } from "./provider.ts";
 import { TaskRegistry } from "./registry.ts";
-import { openQuestions, serializeTask } from "./task.ts";
-import { activate, activeTask, type Workspace } from "./tools.ts";
-import { approve, transition } from "./transitions.ts";
+import { assumptions, openQuestions, serializeTask } from "./task.ts";
+import { activate, activeTask, type Workspace } from "./workspace.ts";
+import { approveDefinition } from "./transitions.ts";
 
 const root = process.cwd();
 const { provider, name } = loadProvider();
@@ -61,15 +61,15 @@ for (;;) {
         continue;
       }
       console.log(serializeTask(task));
+      const assumed = assumptions(task.body);
+      if (assumed.length > 0) console.log(`Assumed without asking you:\n- ${assumed.join("\n- ")}\n`);
       if ((await terminal.question(`Approve the definition of ${task.meta.id}? [y/N] `)).trim().toLowerCase() !== "y") continue;
       const context = { methodology: workspace.methodology };
-      const approved = approve(task, "definition", userInfo().username, context);
-      const result = transition(approved, "todo", context);
+      const { approved, result } = approveDefinition(task, userInfo().username, context);
       workspace.registry.save(result.ok ? result.task : approved);
       const outcome = result.ok ? "Approved and moved to todo." : `Approved, still missing: ${result.reasons.join("; ")}`;
       console.log(outcome);
-      // Tell the model, which otherwise only knows the conversation.
-      session.add({ role: "user", content: `[Weldon] The user ran /approve on ${task.meta.id}. ${outcome}`, timestamp: Date.now() });
+      session.add(approvalNotice(task.meta.id, outcome));
     } else if (command!.startsWith("/")) console.log(`Unknown command: ${command}`);
     else {
       running = new AbortController();

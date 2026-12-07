@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, relative, resolve, sep } from "node:path";
-import { hasSandbox, run, sandboxProfile } from "./sandbox.ts";
+import { hasSandbox, run, sandboxCommand } from "./sandbox.ts";
 import { allowedFiles, fileAllowed, type Task } from "./task.ts";
-import type { Workspace } from "./tools.ts";
+import type { Workspace } from "./workspace.ts";
 
 /** Resolves a path to be written, rejecting escapes and Weldon or Git state. */
 function writablePath(root: string, path: string): string {
@@ -46,7 +46,7 @@ function outOfScope(files: string[], allowed: string[]): string {
 
 export async function bash(workspace: Workspace, command: string, signal?: AbortSignal): Promise<string> {
   let argv = ["/bin/bash", "-c", command];
-  if (hasSandbox()) argv = ["/usr/bin/sandbox-exec", "-p", sandboxProfile(workspace.root), ...argv];
+  if (hasSandbox()) argv = sandboxCommand(workspace.root, argv);
   else if (!(await workspace.confirm?.(`Run without sandbox?\n${command}`))) throw new Error("The user did not allow the command");
   const { code, output } = await run(argv, workspace.root, signal);
   if (code !== 0) throw new Error(`Exit code ${code}\n${output}`);
@@ -87,7 +87,7 @@ export async function gitCommit(workspace: Workspace, task: Task, message: strin
   const full = `${message.trim()}\n\nWeldon-Task: ${task.meta.id}\nWeldon-Session: ${workspace.sessionId}`;
   // Repository hooks can run project code, so the commit is sandboxed too.
   let argv = ["git", "--literal-pathspecs", "commit", "-m", full, "--", ...files];
-  if (hasSandbox()) argv = ["/usr/bin/sandbox-exec", "-p", sandboxProfile(top, { allowGit: true }), ...argv];
+  if (hasSandbox()) argv = sandboxCommand(top, argv, { allowGit: true });
   else if (!(await workspace.confirm?.(`Commit ${files.join(", ")}? Repository hooks will run without sandbox.`))) {
     throw new Error("The user did not allow the commit");
   }

@@ -1,0 +1,35 @@
+import type { Methodology } from "./methodology.ts";
+import type { TaskRegistry } from "./registry.ts";
+import type { Task } from "./task.ts";
+
+export interface Workspace {
+  root: string;
+  registry: TaskRegistry;
+  methodology: Methodology;
+  sessionId: string;
+  activeTaskId?: string;
+  revision(): string | undefined;
+  /** Files already modified when the session started; they are never committed. */
+  baseline: Set<string>;
+  /** Asks the human. Only used where no OS sandbox is available. */
+  confirm?(question: string): Promise<boolean>;
+  /** Number of user messages in this session. */
+  turn?: number;
+  /** Turn in which each question was asked. */
+  asked?: Map<string, number>;
+}
+
+export function activeTask(workspace: Workspace): Task | undefined {
+  return workspace.activeTaskId ? workspace.registry.load(workspace.activeTaskId) : undefined;
+}
+
+/** Associates the session with the task it works on. */
+export function activate(workspace: Workspace, id: string): void {
+  const task = workspace.registry.load(id);
+  if (!task.meta.sessions.includes(workspace.sessionId)) {
+    task.meta.sessions.push(workspace.sessionId);
+    workspace.registry.save(task);
+  }
+  workspace.activeTaskId = id;
+}
+

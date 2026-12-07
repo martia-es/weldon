@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
 import { parse, stringify } from "yaml";
+import { splitFrontmatter } from "./frontmatter.ts";
 
 export const STATUSES = ["backlog", "definition", "todo", "in_progress", "verify", "done"] as const;
 export type Status = (typeof STATUSES)[number];
-export type TaskType = "feature" | "fix" | "maintenance" | "investigation";
+export const TASK_TYPES = ["feature", "fix", "maintenance", "investigation"] as const;
+export type TaskType = (typeof TASK_TYPES)[number];
+
+/** Sections that can still be written once the definition is approved. */
+export const NOTE_SECTIONS = ["Decisions", "Deliverable"];
+export const EDITABLE_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Rationale", ...NOTE_SECTIONS];
+/** Sections of a new task. */
+export const TEMPLATE_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Open questions", "Decisions", "History"];
 
 export interface Approval {
   kind: "definition" | "result";
@@ -42,11 +50,11 @@ export interface Task {
 }
 
 export function parseTask(text: string): Task {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  if (!match) throw new Error("Task file has no frontmatter");
-  const meta = parse(match[1]!) as TaskMeta;
+  const document = splitFrontmatter(text);
+  if (!document) throw new Error("Task file has no frontmatter");
+  const meta = parse(document.yaml) as TaskMeta;
   if (!STATUSES.includes(meta?.status)) throw new Error(`Invalid task status: ${meta?.status}`);
-  return { meta, body: match[2]!.replace(/\r\n/g, "\n") };
+  return { meta, body: document.body.replace(/\r\n/g, "\n") };
 }
 
 export function serializeTask(task: Task): string {
@@ -94,6 +102,12 @@ export function fileAllowed(allowed: string[], path: string): boolean {
   return allowed.length === 0 || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
 }
 
+/** Decisions the agent took on its own, to show them to the human before approval. */
+export function assumptions(body: string): string[] {
+  const section = sections(body).get("Decisions") ?? "";
+  return [...section.matchAll(/^\s*(?:- )?Assumed:\s*(.+)$/gim)].map((m) => m[1]!.trim());
+}
+
 export function criteria(body: string): { text: string; checked: boolean }[] {
   const section = sections(body).get("Acceptance criteria") ?? "";
   return [...section.matchAll(/^\s*- \[([ xX])\] +(.+)$/gm)].map((m) => ({
@@ -102,18 +116,26 @@ export function criteria(body: string): { text: string; checked: boolean }[] {
   }));
 }
 
-const DEFINITION_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Verification plan"];
+const HASHED_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Verification plan"];
 
 /** Changes when the agreed definition changes. Ticking a criterion does not count. */
 export function definitionHash(task: Task): string {
   const all = sections(task.body);
-  const content = DEFINITION_SECTIONS.map((name) => (all.get(name) ?? "").replace(/- \[[xX]\]/g, "- [ ]"));
+  const content = HASHED_SECTIONS.map((name) => (all.get(name) ?? "").replace(/- \[[xX]\]/g, "- [ ]"));
   // Added only when present, so approvals given before these sections existed stay valid.
   const extra = ["Open questions", "Files"].flatMap((name) => (all.get(name) ? [name, all.get(name)] : []));
   return createHash("sha256")
     .update(JSON.stringify([task.meta.title, task.meta.type, content, ...extra]))
     .digest("hex")
     .slice(0, 12);
+}
+
+export function replaceSection(body: string, name: string, content: string): string {
+  if (/^##? /m.test(content)) throw new Error("Section content cannot contain headings of level 1 or 2");
+  const block = `## ${name}\n${content.trim()}\n\n`;
+  const pattern = new RegExp(`^## ${name}[ \\t]*\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, "m");
+  if (pattern.test(body)) return body.replace(pattern, () => block);
+  return body.includes("## History") ? body.replace("## History", () => `${block}## History`) : `${body}\n${block}`;
 }
 
 export function addHistory(body: string, entry: string): string {

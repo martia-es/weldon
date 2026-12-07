@@ -9,7 +9,8 @@ import { runTurn, Session } from "../src/agent.ts";
 import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
 import { piProvider } from "../src/provider.ts";
 import { TaskRegistry } from "../src/registry.ts";
-import { runTool, type Workspace } from "../src/tools.ts";
+import { runTool } from "../src/tools/index.ts";
+import type { Workspace } from "../src/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));

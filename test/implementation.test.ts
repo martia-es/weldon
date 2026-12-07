@@ -8,7 +8,8 @@ import { dirtyFiles } from "../src/code-tools.ts";
 import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
 import { TaskRegistry } from "../src/registry.ts";
 import { hasSandbox } from "../src/sandbox.ts";
-import { allowedTools, runTool, type Workspace } from "../src/tools.ts";
+import { allowedTools, runTool } from "../src/tools/index.ts";
+import type { Workspace } from "../src/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -78,6 +79,13 @@ test("commands do not receive credentials", { skip: !hasSandbox() }, async () =>
   process.env.FAKE_API_KEY = "secret-value";
   assert.doesNotMatch(await call("bash", { command: "env" }), /secret-value/);
   delete process.env.FAKE_API_KEY;
+});
+
+test("listing and searching skip Weldon state", async () => {
+  const { call, edit } = setup();
+  await edit("src/hello.txt", "Greeting\n");
+  assert.equal(await call("list_files", {}), "human.txt\nsrc/hello.txt");
+  assert.equal(await call("search", { text: "Greeting" }), "src/hello.txt:1: Greeting");
 });
 
 test("git_commit links the task and leaves earlier work alone", async () => {

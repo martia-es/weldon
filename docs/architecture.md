@@ -1,8 +1,8 @@
-# Proposed architecture and open decisions
+# Architecture
 
 ## Status
 
-This architecture is a proposal for review. No language, SDK, provider, framework, data format, or package layout has been selected.
+The first-release technical decisions are agreed in [design](design): TypeScript on Node.js, `pi-ai` for model access, and Markdown task files with YAML frontmatter. This page keeps the original proposal as background; where they differ, the design documents prevail.
 
 The agreement is to build an independent harness. Libraries may be reused for model communication while keeping control over methodology and work records within Weldon.
 
@@ -31,18 +31,7 @@ The engine must return understandable reasons when an action or transition is no
 
 Readable files suitable for version control for methodology and project work. Keep explicit state separate from conversational context. Preserve enough history to reconstruct decisions and relationships.
 
-It is not yet decided whether the board will be an editable source of truth, a view derived from tasks, or a combination. Markdown with metadata, JSON, YAML, and other formats remain undecided. The tables in these documents do not establish a final schema.
-
-## Decisions required before implementation
-
-1. Language, runtime, and initial model access: official SDK or library; initial provider and authentication.
-2. Methodology and task format and location, user/project precedence, and validation of applicable rules.
-3. Methodology boundaries: what Markdown expresses and which structured conditions the program evaluates.
-4. Board representation, persistence that survives interruptions, and concurrent manual editing.
-5. Task/session identity, associating changes before commit, and behavior in repositories with other people's work.
-6. Actual control of tools by state, commands, MCP, and human decisions.
-7. Initial quality checks and correspondence between evidence and the verified revision.
-8. Transcript retention and privacy; local data versus versioned files.
+The format and the board are defined in [Design 01](design/01-task-format.md).
 
 ## Proposed build sequence
 

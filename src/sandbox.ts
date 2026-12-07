@@ -41,9 +41,15 @@ export function sandboxProfile(root: string, { allowGit = false, home = homedir(
   ].join("\n");
 }
 
+/** Wraps a command so that it runs under the sandbox profile. */
+export function sandboxCommand(root: string, argv: string[], options?: Parameters<typeof sandboxProfile>[1]): string[] {
+  return ["/usr/bin/sandbox-exec", "-p", sandboxProfile(root, options), ...argv];
+}
+
 /** Credentials are not passed to commands the model writes. */
 export function commandEnv(env = process.env): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(name)));
+  // NODE_TEST_CONTEXT would make a nested `node --test` exit 0 even when tests fail.
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^NODE_TEST_CONTEXT$/i.test(name)));
 }
 
 export interface RunResult {

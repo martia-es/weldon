@@ -1,10 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseTask, serializeTask, type Task, type TaskType } from "./task.ts";
+import { parseTask, serializeTask, TEMPLATE_SECTIONS, type Task, type TaskType } from "./task.ts";
 
-const TEMPLATE = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Open questions", "Decisions", "History"]
-  .map((title) => `## ${title}\n`)
-  .join("\n");
+const TEMPLATE = TEMPLATE_SECTIONS.map((title) => `## ${title}\n`).join("\n");
 
 export class TaskRegistry {
   readonly dir: string;

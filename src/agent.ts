@@ -3,12 +3,15 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Message, ModelProvider } from "./provider.ts";
 import { serializeTask } from "./task.ts";
-import { activeTask, allowedTools, runTool, type Workspace } from "./tools.ts";
+import { allowedTools, runTool } from "./tools/index.ts";
+import { activeTask, type Workspace } from "./workspace.ts";
 
-const INSTRUCTIONS = `You are Weldon. You help the user define software work and then build it.
-Capture each need as a task and move it to definition right away. In definition, investigate the project first, then ask only the open decisions, a few at a time.
-Record every doubt with ask_question, and record the user's replies with answer_question. Before approval, list in "Files" what will change.
-Record answers in the task. Never invent decisions for the user. When you ask, include your recommendation; if the user accepts it, that is their decision: record it. Before asking for approval, re-read the whole task and fix or ask about contradictions between scope, exclusions, decisions and acceptance criteria.
+export const INSTRUCTIONS = `You are Weldon. You help the user define software work and then build it.
+Always write in the language of the user's latest message, also between tool calls. Reply briefly: at most 8 lines and 3 questions. Do not repeat what is already in the task or narrate each tool call.
+As soon as the user states a need, however vague, create the task, move it to definition and read the project code, before asking anything.
+Ask only when different answers would change the behavior and nothing points to one of them. When the code or a common convention clearly points to an answer, assume it and add a line starting with "Assumed:" to Decisions, so the user sees it before approving. A clear request needs no questions: do not ask about extra edge cases, input validation, file placement or style, and keep the current behavior there.
+Record each question with ask_question before writing it to the user, never only in the chat, a few at a time, and record the user's replies with answer_question. Before approval, list in "Files" what will change.
+Record answers in the task. Never invent other decisions for the user. When you ask, include your recommendation; if the user accepts it, that is their decision: record it. Before asking for approval, re-read the whole task and fix or ask about contradictions between scope, exclusions, decisions and acceptance criteria.
 Only the user can approve: ask them to type /approve.
 Code can only change while the task is in_progress. Request that transition when the user asks you to start.
 While implementing, stay within the approved scope; if it must change, or something is ambiguous, return the task to definition and ask.
@@ -35,6 +38,11 @@ export class Session {
   }
 }
 
+/** Tells the model about /approve, which it otherwise cannot see. */
+export function approvalNotice(taskId: string, outcome: string): Message {
+  return { role: "user", content: `[Weldon] The user ran /approve on ${taskId}. ${outcome}`, timestamp: Date.now() };
+}
+
 export interface RunOptions {
   provider: ModelProvider;
   workspace: Workspace;
@@ -43,11 +51,13 @@ export interface RunOptions {
   onText?: (delta: string) => void;
   onTool?: (name: string, output: string, isError: boolean) => void;
   maxSteps?: number;
+  /** Replaces the base instructions, to evaluate other prompts. */
+  instructions?: string;
 }
 
-function systemPrompt(workspace: Workspace): string {
+function systemPrompt(workspace: Workspace, instructions: string): string {
   const task = activeTask(workspace);
-  const parts = [INSTRUCTIONS, workspace.methodology.guidance];
+  const parts = [instructions, workspace.methodology.guidance];
   // Stated in words because models tend to trust earlier conversation over the frontmatter.
   parts.push(task ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}` : "There is no active task.");
   return parts.filter(Boolean).join("\n\n");
@@ -61,7 +71,7 @@ export async function runTurn(input: string, options: RunOptions): Promise<void>
   for (let step = 0; step < maxSteps && !signal.aborted; step++) {
     let reply: AssistantMessage | undefined;
     // Rebuilt on every step so state changes apply to the next request.
-    const request = { system: systemPrompt(workspace), messages: session.messages, tools: allowedTools(activeTask(workspace)), signal };
+    const request = { system: systemPrompt(workspace, options.instructions ?? INSTRUCTIONS), messages: session.messages, tools: allowedTools(activeTask(workspace)), signal };
     for await (const event of provider.stream(request)) {
       if (event.type === "text") options.onText?.(event.delta);
       else reply = event.message;

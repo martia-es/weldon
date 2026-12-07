@@ -103,6 +103,12 @@ export function approve(task: Task, kind: Approval["kind"], by: string, context:
   };
 }
 
+/** Approves the definition and tries to move it to todo; the approval stands even if a gate fails. */
+export function approveDefinition(task: Task, by: string, context: Context): { approved: Task; result: TransitionResult } {
+  const approved = approve(task, "definition", by, context);
+  return { approved, result: transition(approved, "todo", context) };
+}
+
 export function setBlocked(task: Task, blocked: Task["meta"]["blocked"], now = new Date()): Task {
   if (blocked && ["backlog", "done"].includes(task.meta.status)) throw new Error(`Cannot block a ${task.meta.status} task`);
   const entry = `${now.toISOString().slice(0, 10)} ${blocked ? `blocked: ${blocked.reason}` : "unblocked"}`;

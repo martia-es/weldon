@@ -15,7 +15,7 @@ The working name is **Weldon**, with `weldon` as the proposed command. The direc
 1. [Product and scope](docs/product.md): purpose, principles, agreements, and proposed first release.
 2. [Methodology and workflow](docs/workflow.md): board, definition, verification, and examples.
 3. [Traceability and quality](docs/traceability.md): concepts, relationships, and history.
-4. [Proposed architecture and open decisions](docs/architecture.md): technical responsibilities and open questions.
+4. [Architecture](docs/architecture.md): technical responsibilities.
 
 ## Documentation conventions
 
