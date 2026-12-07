@@ -4,14 +4,15 @@ import { randomUUID } from "node:crypto";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { approvalNotice, runTurn, Session } from "./agent.ts";
+import { approvalNotice, notice, runTurn, Session } from "./agent.ts";
 import { dirtyFiles } from "./code-tools.ts";
 import { loadMethodology } from "./methodology.ts";
 import { loadProvider } from "./provider.ts";
 import { TaskRegistry } from "./registry.ts";
-import { assumptions, openQuestions, serializeTask } from "./task.ts";
+import { assumptions, criteria, openQuestions, serializeTask } from "./task.ts";
 import { activate, activeTask, type Workspace } from "./workspace.ts";
 import { approveDefinition } from "./transitions.ts";
+import { acceptResult, rejectResult, runChecks, taskDiff } from "./verify.ts";
 
 const root = process.cwd();
 const { provider, name } = loadProvider();
@@ -37,7 +38,7 @@ let running: AbortController | undefined;
 terminal.on("SIGINT", () => (running ? running.abort() : terminal.close()));
 terminal.on("close", () => process.exit(0));
 
-console.log(`weldon · ${name} · /board /task <id> /approve /quit`);
+console.log(`weldon · ${name} · /board /task <id> /approve /reject <reason> /quit`);
 for (;;) {
   const task = activeTask(workspace);
   const input = (await terminal.question(`\n${task ? `${task.meta.id} · ${task.meta.status}` : "no task"} > `)).trim();
@@ -50,9 +51,43 @@ for (;;) {
     } else if (command === "/task") {
       activate(workspace, argument ?? "");
       console.log(serializeTask(activeTask(workspace)!));
+    } else if (command === "/reject") {
+      const reason = input.slice("/reject".length).trim();
+      if (!task || !reason) {
+        console.log("Usage, with a task in verify: /reject <reason>");
+        continue;
+      }
+      rejectResult(workspace, task.meta.id, reason);
+      console.log("Back to in_progress.");
+      session.add(notice(`The user rejected the result of ${task.meta.id}: ${reason}. The task is in_progress.`));
+    } else if (command === "/approve" && task?.meta.status === "verify") {
+      running = new AbortController();
+      console.log("Running checks...");
+      const checks = await runChecks(workspace, task.meta.id, running.signal);
+      running = undefined;
+      for (const c of checks) console.log(`${c.passed ? "✔" : "✘"} ${c.check}: ${c.command}`);
+      const failed = checks.filter((c) => !c.passed);
+      if (failed.length > 0) {
+        const report = failed.map((c) => `${c.check} failed:\n${c.output.slice(-2000)}`).join("\n");
+        console.log(`${report}\nUse /reject <reason> to send it back.`);
+        session.add(notice(report));
+        continue;
+      }
+      if (Object.keys(workspace.methodology.checks).length === 0) {
+        console.log("Warning: no checks are configured in .weldon/methodology.md, so nothing was executed.");
+      }
+      console.log(taskDiff(workspace, task));
+      console.log("Acceptance criteria:");
+      for (const c of criteria(task.body)) console.log(`  [${c.checked ? "x" : " "}] ${c.text}`);
+      const answer = await terminal.question(`Accept ${task.meta.id}, confirming every criterion above is met? [y/N] `);
+      if (answer.trim().toLowerCase() !== "y") continue;
+      const result = acceptResult(workspace, task.meta.id, userInfo().username);
+      console.log(result.ok ? `${task.meta.id} is done.` : `Not done: ${result.reasons.join("; ")}`);
+      // The session is free to work on another task.
+      if (result.ok) workspace.activeTaskId = undefined;
     } else if (command === "/approve") {
       if (task?.meta.status !== "definition") {
-        console.log("Only a task in definition can be approved for now.");
+        console.log("Only a task in definition or verify can be approved.");
         continue;
       }
       const open = openQuestions(task.body);

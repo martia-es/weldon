@@ -38,9 +38,13 @@ export class Session {
   }
 }
 
-/** Tells the model about /approve, which it otherwise cannot see. */
+/** Tells the model about something the user did through a command, which it otherwise cannot see. */
+export function notice(text: string): Message {
+  return { role: "user", content: `[Weldon] ${text}`, timestamp: Date.now() };
+}
+
 export function approvalNotice(taskId: string, outcome: string): Message {
-  return { role: "user", content: `[Weldon] The user ran /approve on ${taskId}. ${outcome}`, timestamp: Date.now() };
+  return notice(`The user ran /approve on ${taskId}. ${outcome}`);
 }
 
 export interface RunOptions {

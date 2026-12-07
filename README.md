@@ -6,7 +6,7 @@ It guides the human owner from an initial need to a verified change. The methodo
 
 ## Project status
 
-The first-release design is agreed in [docs/design](docs/design) (TypeScript, `pi-ai`, Ink). Implemented: task registry, transition engine, and an agent that defines tasks through conversation and implements them (sandboxed on macOS), with a temporary line interface (`npm start`). Verification and acceptance are not implemented yet. Run `npm test`. Weldon will be an independent product built from scratch. Pi has been studied as a reference, without a decision to reuse its libraries.
+The first-release design is agreed in [docs/design](docs/design) (TypeScript, `pi-ai`, Ink). Implemented: task registry, transition engine, and an agent that defines tasks through conversation and implements them (sandboxed on macOS), with a temporary line interface (`npm start`). Verification runs the checks declared in the methodology, shows the diff and records the human's acceptance. Run `npm test`. Weldon will be an independent product built from scratch. Pi has been studied as a reference, without a decision to reuse its libraries.
 
 The working name is **Weldon**, with `weldon` as the proposed command. The directory remains `Weldone Agent`, as requested. The initial search did not identify a coding agent with the same name, but does not establish trademark, domain, or package availability.
 
