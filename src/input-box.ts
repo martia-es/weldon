@@ -1,0 +1,42 @@
+// Input line under a separator that carries the status. Readline does the editing.
+// Nothing is drawn below the cursor: readline erases it whenever it repaints, for example on resize.
+import { clearLine, cursorTo } from "node:readline";
+import type { Interface } from "node:readline/promises";
+import { styleText } from "node:util";
+
+const PROMPT = "❯ ";
+
+export async function boxedQuestion(terminal: Interface, status: string, placeholder: string, expand?: () => string): Promise<string> {
+  const out = process.stdout;
+  if (!out.isTTY || !process.stdin.isTTY) return terminal.question(`\n${status} > `);
+  const columns = out.columns || 80;
+  const label = `── ${status} `.slice(0, columns - 1);
+  out.write(`\n${styleText("gray", label.padEnd(columns - 1, "─"))}\n`);
+
+  const answer = terminal.question(styleText("cyan", PROMPT));
+  const hint = () => {
+    // Also erases the placeholder once something is typed.
+    if (terminal.cursor === terminal.line.length) clearLine(out, 1);
+    if (terminal.line) return;
+    out.write(styleText("gray", placeholder.slice(0, columns - PROMPT.length - 1)));
+    cursorTo(out, PROMPT.length);
+  };
+  const onKey = (_: string, key?: { name?: string; ctrl?: boolean }) => {
+    if (key?.ctrl && key.name === "o" && expand) {
+      clearLine(out, 1);
+      out.write(`\n${expand()}\n\n`);
+      terminal.prompt(true);
+    }
+    if (key?.name !== "return" && key?.name !== "enter") hint();
+  };
+  hint();
+  process.stdin.on("keypress", onKey);
+  try {
+    const text = await answer;
+    // The placeholder must not stay behind an empty answer.
+    if (!text) clearLine(out, 0);
+    return text;
+  } finally {
+    process.stdin.off("keypress", onKey);
+  }
+}

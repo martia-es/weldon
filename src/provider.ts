@@ -33,6 +33,23 @@ interface Config {
   providers?: Record<string, { base_url: string; api_key_env?: string; context_window?: number; max_tokens?: number }>;
 }
 
+export const catalogModels = (providerId: string) => builtinModels().getModels(providerId as Parameters<ReturnType<typeof builtinModels>["getModels"]>[0]);
+
+/** Sends one tiny request with the saved configuration. Returns the error, if any. */
+export async function testModel(home = homedir()): Promise<string | undefined> {
+  try {
+    const { provider } = loadProvider(home);
+    const request = { system: "Reply with OK.", messages: [{ role: "user" as const, content: "OK?", timestamp: Date.now() }], tools: [], signal: AbortSignal.timeout(30_000) };
+    for await (const event of provider.stream(request)) {
+      if (event.type === "done" && ["error", "aborted"].includes(event.message.stopReason)) {
+        return event.message.errorMessage ?? "No answer from the model";
+      }
+    }
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 export function loadProvider(home = homedir()): { provider: ModelProvider; name: string } {
   // Keys can live here, outside any repository. Variables already set take precedence.
   const envFile = join(home, ".weldon", ".env");
@@ -40,7 +57,7 @@ export function loadProvider(home = homedir()): { provider: ModelProvider; name:
   const path = join(home, ".weldon", "config.yaml");
   const config: Config = existsSync(path) ? (parse(readFileSync(path, "utf8")) ?? {}) : {};
   const name = process.env.WELDON_MODEL ?? config.model;
-  if (!name?.includes("/")) throw new Error(`Set "model: <provider>/<model-id>" in ${path} or WELDON_MODEL`);
+  if (!name?.includes("/")) throw new Error(`No model configured. Run "weldon setup", or set "model: <provider>/<model-id>" in ${path}`);
   const providerId = name.slice(0, name.indexOf("/"));
   const modelId = name.slice(providerId.length + 1);
 

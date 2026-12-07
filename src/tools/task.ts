@@ -1,4 +1,4 @@
-import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, openQuestions, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../task.ts";
+import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, openQuestions, recordAnswer, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../task.ts";
 import { transition } from "../transitions.ts";
 import { activate } from "../workspace.ts";
 import { always, spec, string, text, type Tool } from "./tool.ts";
@@ -37,12 +37,14 @@ const updateTask: Tool = {
 };
 
 const askQuestion: Tool = {
-  spec: spec("ask_question", "Record a decision that changes the behavior and that only the user can make. The definition cannot be approved while it is open. Also ask it in your reply.", { question: string }),
+  spec: spec("ask_question", "Record a decision that changes the behavior and that only the user can make. The user is shown the question with your options as a menu. The definition cannot be approved while it is open. Also ask it in your reply.", { question: { type: "string", description: "One short sentence" }, options: { type: "array", items: string, minItems: 2, maxItems: 4, description: "Short possible answers in the user's language, your recommendation first" } }),
   allowedIn: (status) => status === "definition",
   execute({ workspace, task, args }) {
     const question = text(args, "question").replace(/\s+/g, " ").trim();
     const current = sections(task!.body).get("Open questions") ?? "";
-    const content = [current, `- [ ] ${question}`].filter(Boolean).join("\n");
+    const options = Array.isArray(args.options) ? args.options.filter((o): o is string => typeof o === "string" && !!o.trim()) : [];
+    const suggested = options.slice(0, 4).map((o) => `  - option: ${o.replace(/\s+/g, " ").trim()}`);
+    const content = [current, `- [ ] ${question}`, ...suggested].filter(Boolean).join("\n");
     workspace.registry.save({ ...task!, body: replaceSection(task!.body, "Open questions", content) });
     (workspace.asked ??= new Map()).set(`${task!.meta.id} ${question}`, workspace.turn ?? 0);
     return `Open question recorded: ${question}`;
@@ -58,9 +60,7 @@ const answerQuestion: Tool = {
     if (workspace.asked?.get(`${task!.meta.id} ${question}`) === (workspace.turn ?? 0)) {
       throw new Error("The user has not replied since you asked this");
     }
-    const answer = text(args, "answer").replace(/\s+/g, " ").trim();
-    const content = (sections(task!.body).get("Open questions") ?? "").replace(`- [ ] ${question}`, () => `- [x] ${question} → ${answer}`);
-    workspace.registry.save({ ...task!, body: replaceSection(task!.body, "Open questions", content) });
+    workspace.registry.save({ ...task!, body: recordAnswer(task!.body, question, text(args, "answer")) });
     return `Answered: ${question}`;
   },
 };

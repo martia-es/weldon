@@ -6,7 +6,31 @@ It guides the human owner from an initial need to a verified change. The methodo
 
 ## Project status
 
-The first-release design is agreed in [docs/design](docs/design) (TypeScript, `pi-ai`, Ink). Implemented: task registry, transition engine, and an agent that defines tasks through conversation and implements them (sandboxed on macOS), with a temporary line interface (`npm start`). Verification runs the checks declared in the methodology, shows the diff and records the human's acceptance. Run `npm test`. Weldon will be an independent product built from scratch. Pi is used as a reference, and its `pi-ai` library provides model access.
+Early version: one full journey works, from a need to an accepted change. Weldon is an independent product written in TypeScript; Pi is used as a reference, and its `pi-ai` library provides model access.
+
+**Implemented**
+
+- Guided configuration (`weldon setup`) and project initialization (`weldon init`).
+- Tasks as Markdown files, moving through Backlog, Definition, To Do, In Progress, Verify and Done, with configurable gates.
+- A definition conversation that records open questions; a task with unanswered questions cannot be approved.
+- Code changes only in In Progress, limited to the files listed in the task, with commands sandboxed on macOS.
+- Commits linked to their task and session.
+- Verification that runs the project's checks, shows the diff and records your acceptance.
+- Evals (491 cases in Spanish and English) and a GEPA prompt optimizer.
+
+**Not implemented yet**
+
+- The terminal interface designed with Ink; the current one is a temporary line interface.
+- Resuming sessions and context compaction.
+- Commands to block or unblock a task, and to cancel or reopen one.
+- Goals and requirements as records of their own.
+- MCP tools, and a sandbox for Linux (there, each command asks for confirmation).
+
+**Known limits**
+
+- The agent sometimes asks about clear requests, and sometimes decides something it should have asked. Read the assumptions and the diff before approving.
+- The sandbox does not restrict network access.
+- The optimizer has only been tested against a fake model; the current prompt was tuned by hand.
 
 The working name is **Weldon**, with `weldon` as the proposed command. The directory remains `Weldone Agent`, as requested. The initial search did not identify a coding agent with the same name, but does not establish trademark, domain, or package availability.
 
@@ -22,29 +46,65 @@ npm run typecheck
 npm test              # takes a few minutes: it also validates every eval case
 ```
 
-### Choose a model
+### Configure and run
 
-Put the key and model in `~/.weldon/.env`, which Weldon loads on start and sandboxed commands cannot read:
+```bash
+npm link              # run inside the Weldon repository; adds the `weldon` command
+weldon setup          # model, API key and, optionally, a personal methodology
+cd /path/to/your/project
+weldon init           # methodology and checks for this project
+weldon
+weldon --resume [id]  # continue the last session of this folder, or a given one
+```
+
+The first `weldon` run starts the setup by itself if there is no configuration.
+
+`weldon init` writes `.weldon/methodology.md` from the default methodology, your personal one (`~/.weldon/methodology.md`) or your answers to a few questions. It suggests the checks found in `package.json` and offers to add `.weldon/` to `.gitignore`.
+
+Weldon works on the folder it is started from, which must be a Git repository with at least one commit.
+
+A full journey:
+
+1. Describe what you need. Questions appear as menus with suggested answers.
+2. When the definition is ready, choose **Approve and build**. The agent edits, commits and moves the task to Verify.
+3. Weldon runs the checks, shows the diff and asks you to **Accept** (Done) or **Reject** with a reason.
+
+If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
+
+### Manual configuration
+
+Weldon uses two files in `~/.weldon/`:
+
+| File | Content |
+| --- | --- |
+| `.env` | API keys. Loaded on start; sandboxed commands cannot read it. |
+| `config.yaml` | Model and custom servers. No secrets. |
 
 ```bash
 mkdir -p ~/.weldon && touch ~/.weldon/.env && chmod 600 ~/.weldon/.env
 ```
 
+`~/.weldon/.env`:
+
 ```
 ANTHROPIC_API_KEY=your-key
-WELDON_MODEL=anthropic/claude-haiku-5-5
+```
+
+`~/.weldon/config.yaml`:
+
+```yaml
+model: anthropic/claude-haiku-5-5
+```
+
+The `WELDON_MODEL` variable overrides the model for a single run:
+
+```bash
+WELDON_MODEL=anthropic/claude-sonnet-5-5 npm run eval -- --case greet-empty --max-cost 0.1
 ```
 
 Do not export `ANTHROPIC_API_KEY` in your shell profile: other tools, such as Claude Code, read it too.
 
-Alternatively, set them for one terminal:
-
-```bash
-read -s "ANTHROPIC_API_KEY?API key: " && export ANTHROPIC_API_KEY   # zsh; keeps the key out of history
-export WELDON_MODEL=anthropic/claude-haiku-5-5
-```
-
-For a local OpenAI-compatible server (Ollama, vLLM), add it to `~/.weldon/config.yaml`:
+For a local OpenAI-compatible server (Ollama, vLLM), declare it in `config.yaml`. If it needs a key, set `api_key_env` to the name of the variable that holds it in `.env`:
 
 ```yaml
 model: local/<model-id>
@@ -52,17 +112,7 @@ providers:
   local: { base_url: "http://localhost:11434/v1" }
 ```
 
-### Run Weldon
-
-Weldon works on the folder it is started from, which must be a Git repository with at least one commit.
-
-```bash
-WELDON="$PWD"                     # run this inside the Weldon repository
-cd /path/to/your/project
-node --experimental-strip-types "$WELDON/src/cli.ts"
-```
-
-To have verification run your tests, create `.weldon/methodology.md` in your project. It replaces the default methodology, so keep all the gates:
+A methodology file replaces the default one, so keep all the gates:
 
 ```markdown
 ---
@@ -82,17 +132,6 @@ types:
 Write acceptance criteria that can be observed and tested.
 ```
 
-Add `.weldon/` to your project's `.gitignore` unless you want to version the tasks.
-
-A full journey:
-
-1. Describe what you need and answer the questions.
-2. `/approve` approves the definition (the task moves to To Do).
-3. Ask it to start. It edits, commits and moves the task to Verify.
-4. `/approve` runs the checks, shows the diff and asks you to accept (Done). `/reject <reason>` sends it back.
-
-Other commands: `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response.
-
 ### Evals and prompt optimization
 
 These call the model and cost money; `--max-cost` (USD) is mandatory. See [evals/README.md](evals/README.md).
@@ -108,12 +147,30 @@ evals/.venv/bin/python evals/optimize.py --max-cost 4   # GEPA
 
 Results are written to `evals/results/`, which is not versioned.
 
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| `src/agent.ts` | Agent loop and instructions. |
+| `src/tools/` | Tools offered to the model, by task state. |
+| `src/task.ts`, `src/registry.ts` | Task format and storage. |
+| `src/methodology.ts`, `src/transitions.ts` | Gates and state changes. |
+| `src/code-tools.ts`, `src/sandbox.ts` | Editing, commands and commits. |
+| `src/verify.ts` | Checks and acceptance. |
+| `src/provider.ts` | Model access. |
+| `src/cli.ts` | Line interface and subcommands. |
+| `src/flow.ts` | Approval and acceptance menus. |
+| `src/setup.ts`, `src/init.ts`, `src/prompt.ts` | Setup and init wizards. |
+| `evals/` | Dataset, runner and optimizer. |
+| `test/` | Tests. |
+
 ## Reading order
 
 1. [Product and scope](docs/product.md): purpose, principles, agreements, and proposed first release.
 2. [Methodology and workflow](docs/workflow.md): board, definition, verification, and examples.
 3. [Traceability and quality](docs/traceability.md): concepts, relationships, and history.
 4. [Architecture](docs/architecture.md): technical responsibilities.
+5. Design decisions: [task format](docs/design/01-task-format.md), [transition rules](docs/design/02-transition-rules.md), [tools and permissions](docs/design/03-tools-and-permissions.md), [agent loop and providers](docs/design/04-agent-loop-and-providers.md), [sessions and traceability](docs/design/05-sessions-and-traceability.md), [terminal interface](docs/design/06-terminal-interface.md).
 
 ## Documentation conventions
 
@@ -121,4 +178,4 @@ Results are written to `evals/results/`, which is not versioned.
 - **Proposed** identifies specific recommendations awaiting approval.
 - **Open** identifies decisions needed before implementing the relevant area.
 
-This documentation describes product intent, not implemented capabilities. It is not yet an executable methodology file.
+The product, workflow and traceability documents describe intent, which goes further than what is implemented. See [Project status](#project-status).

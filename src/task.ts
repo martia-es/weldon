@@ -80,13 +80,32 @@ export function sections(body: string): Map<string, string> {
   return result;
 }
 
+/** A suggested answer, written under its question. */
+const OPTION = /^ {2}- option: /;
+
 /** Questions not yet marked as answered. Any other text in the section counts as open. */
 export function openQuestions(body: string): string[] {
   const section = sections(body).get("Open questions") ?? "";
   return section
     .split("\n")
-    .filter((line) => line.trim() && !/^- \[[xX]\] /.test(line))
+    .filter((line) => line.trim() && !/^- \[[xX]\] /.test(line) && !OPTION.test(line))
     .map((line) => line.replace(/^- \[ \] /, ""));
+}
+
+/** Answers the agent suggested for a question, the recommended one first. */
+export function suggestedAnswers(body: string, question: string): string[] {
+  const lines = (sections(body).get("Open questions") ?? "").split("\n");
+  const start = lines.indexOf(`- [ ] ${question}`);
+  if (start === -1) return [];
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => !OPTION.test(line));
+  return rest.slice(0, end === -1 ? rest.length : end).map((line) => line.replace(OPTION, ""));
+}
+
+export function recordAnswer(body: string, question: string, answer: string): string {
+  const line = `- [x] ${question} → ${answer.replace(/\s+/g, " ").trim()}`;
+  const content = (sections(body).get("Open questions") ?? "").replace(`- [ ] ${question}`, () => line);
+  return replaceSection(body, "Open questions", content);
 }
 
 /** Paths the task may change: exact files, or folders ending in "/". */

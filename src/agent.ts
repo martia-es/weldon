@@ -1,5 +1,5 @@
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Message, ModelProvider } from "./provider.ts";
 import { serializeTask } from "./task.ts";
@@ -12,13 +12,14 @@ As soon as the user states a need, however vague, create the task, move it to de
 Before filling the definition, check what the request leaves undecided that changes the behavior. You must ask about: any value, limit, count or duration the request does not state; output formats; fields that do not exist in the code; what a vague word means (large, old, best, clean); and which cases a rule covers. "It is the usual convention" is not a reason to decide these.
 Assume an answer only when the existing code or data already shows it, or when it just keeps the current behavior; then add a line starting with "Assumed:" to Decisions, so the user sees it before approving. A clear request needs no questions: do not ask about extra edge cases, input validation, file placement or style, and keep the current behavior there.
 Record each question with ask_question before writing it to the user, never only in the chat, a few at a time, and record the user's replies with answer_question. Before approval, list in "Files" what will change.
-Record answers in the task. Never invent other decisions for the user. When you ask, include your recommendation; if the user accepts it, that is their decision: record it. Before asking for approval, re-read the whole task and fix or ask about contradictions between scope, exclusions, decisions and acceptance criteria.
-Only the user can approve: ask them to type /approve.
-Code can only change while the task is in_progress. Request that transition when the user asks you to start.
+Record answers in the task. Never invent other decisions for the user. When you ask, include your recommendation, as the first option; if the user accepts it, that is their decision: record it. Before asking for approval, re-read the whole task and fix or ask about contradictions between scope, exclusions, decisions and acceptance criteria.
+Only the user can approve. Once the definition is complete, Weldon shows them an approval menu: do not ask them to type commands.
+Messages starting with "[Weldon]" come from the harness, not the user: follow them and keep writing in the user's language.
+Code can only change while the task is in_progress.
 While implementing, stay within the approved scope; if it must change, or something is ambiguous, return the task to definition and ask.
 Run the project tests, commit with git_commit, then request verify.`;
 
-/** Append-only JSONL transcript. */
+/** Append-only JSONL transcript. An existing file is loaded, to continue it. */
 export class Session {
   readonly messages: Message[] = [];
   private parentId: string | null = null;
@@ -26,7 +27,16 @@ export class Session {
 
   constructor(path?: string) {
     this.path = path;
-    if (path) mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    if (!path) return;
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    if (!existsSync(path)) return;
+    for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {
+      const { id, message } = JSON.parse(line) as { id: string; message: Message };
+      this.parentId = id;
+      // Failed replies stay on disk but are never sent back to the model.
+      if (message.role === "assistant" && (message.stopReason === "error" || message.stopReason === "aborted")) continue;
+      this.messages.push(message);
+    }
   }
 
   add(message: Message, record = true): void {
@@ -37,6 +47,15 @@ export class Session {
     appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
     this.parentId = id;
   }
+}
+
+/** Id of the session in `dir` to resume: the requested one or the most recently used. */
+export function findSession(dir: string, id?: string): string {
+  const files = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".jsonl")) : [];
+  const used = (file: string) => statSync(join(dir, file)).mtimeMs;
+  const found = id ? files.find((file) => file === `${id}.jsonl`) : files.sort((a, b) => used(b) - used(a))[0];
+  if (!found) throw new Error(id ? `Session not found in this project: ${id}` : "There are no sessions to resume in this project");
+  return found.slice(0, -".jsonl".length);
 }
 
 /** Tells the model about something the user did through a command, which it otherwise cannot see. */
