@@ -1,0 +1,49 @@
+# Design 02: transition rules
+
+Status: **Agreed** (2026-12-07).
+
+## Methodology file
+
+`.weldon/methodology.md`: YAML frontmatter holds the rules the program evaluates; the Markdown body guides the model.
+
+```markdown
+---
+checks:
+  test: npm test          # commands defined by each project
+  lint: npm run lint
+gates:
+  todo:   [problem, expected_outcome, scope, acceptance_criteria, verification_plan, approval:definition]
+  verify: [commits]
+  done:   [criteria_checked, checks_passed, approval:result]
+types:
+  investigation:
+    gates:
+      verify: [deliverable]
+      done:   [criteria_checked, approval:result]
+---
+Write acceptance criteria that can be observed and tested.
+```
+
+## Conditions
+
+| Condition | Passes when |
+| --- | --- |
+| `problem`, `expected_outcome`, `scope`, `verification_plan`, `deliverable` | The section exists and is not empty. |
+| `acceptance_criteria` | At least one criterion is listed. |
+| `commits` | At least one commit is linked. |
+| `criteria_checked` | Every criterion is checked. |
+| `checks_passed` | Every command in `checks` exited 0 on the current revision. |
+| `approval:*` | The human approved the current definition or revision. |
+
+## Behavior
+
+- Transitions not listed in a gate (such as going back) need no conditions.
+- Moving from `todo` to `in_progress` re-evaluates the `todo` gate, so a definition edited after approval cannot start.
+- A blocked task cannot move.
+- A rejected transition returns every unmet condition.
+- Only the human can grant an approval; the model has no tool for it.
+- A project methodology replaces the user one (`~/.weldon/methodology.md`); no merging.
+
+## Limit
+
+Presence checks do not judge quality. The model reviews the content and the human decides when approving.

@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createModels } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { runTurn, Session } from "../src/agent.ts";
+import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
+import { piProvider } from "../src/provider.ts";
+import { TaskRegistry } from "../src/registry.ts";
+import { runTool, type Workspace } from "../src/tools.ts";
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "weldon-"));
+  const workspace: Workspace = { root, registry: new TaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined };
+  const faux = fauxProvider();
+  const models = createModels();
+  models.setProvider(faux.provider);
+  const session = new Session();
+  const run = (signal = new AbortController().signal) =>
+    runTurn("I need password recovery", { provider: piProvider(models, faux.getModel()), workspace, session, signal });
+  const results = () => session.messages.filter((m) => m.role === "toolResult");
+  return { root, workspace, faux, session, run, results };
+}
+
+const calls = (...list: ReturnType<typeof fauxToolCall>[]) => fauxAssistantMessage(list, { stopReason: "toolUse" });
+
+test("a need is captured, defined and kept out of todo without approval", async () => {
+  const { workspace, faux, run, results } = setup();
+  faux.setResponses([
+    calls(fauxToolCall("create_task", { title: "Recovery", type: "feature" })),
+    calls(fauxToolCall("request_transition", { to: "definition" })),
+    calls(fauxToolCall("update_task", { section: "Problem", content: "Users lose access." })),
+    calls(fauxToolCall("request_transition", { to: "todo" })),
+    fauxAssistantMessage("Email or SMS?"),
+  ]);
+  await run();
+  const task = workspace.registry.load("T-0001");
+  assert.equal(task.meta.status, "definition");
+  assert.deepEqual(task.meta.sessions, ["s1"]);
+  assert.match(task.body, /## Problem\nUsers lose access\./);
+  assert.deepEqual(results().map((r) => r.isError), [false, false, false, true]);
+});
+
+test("tools outside the allowed list are rejected", async () => {
+  const { faux, run, results } = setup();
+  faux.setResponses([
+    calls(fauxToolCall("update_task", { section: "Problem", content: "x" }), fauxToolCall("bash", { command: "ls" })),
+    fauxAssistantMessage("ok"),
+  ]);
+  await run();
+  assert.deepEqual(results().map((r) => r.isError), [true, true]);
+});
+
+test("truncated tool calls are not executed", async () => {
+  const { workspace, faux, run, results } = setup();
+  faux.setResponses([
+    fauxAssistantMessage([fauxToolCall("create_task", { title: "Rec", type: "feature" })], { stopReason: "length" }),
+    fauxAssistantMessage("ok"),
+  ]);
+  await run();
+  assert.equal(workspace.registry.list().length, 0);
+  assert.equal(results().length, 1);
+});
+
+test("update_task cannot forge history and reads stay inside the project", () => {
+  const { root, workspace } = setup();
+  runTool(workspace, "create_task", { title: "Recovery", type: "feature" });
+  runTool(workspace, "request_transition", { to: "definition" });
+  assert.throws(() => runTool(workspace, "update_task", { section: "History", content: "x" }), /cannot be changed/);
+  assert.throws(() => runTool(workspace, "update_task", { section: "Scope", content: "a\n## History\nb" }), /headings/);
+  assert.throws(() => runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- Links expire." }), /- \[ \]/);
+  runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- [ ] Links expire." });
+  symlinkSync("/etc/hosts", join(root, "link"));
+  assert.throws(() => runTool(workspace, "read_file", { path: "link" }), /outside/);
+});
