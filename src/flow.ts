@@ -7,6 +7,7 @@ import { approveDefinition, transition } from "./transitions.ts";
 import { acceptResult, rejectResult, taskDiff, type CheckResult } from "./verify.ts";
 import { activeTask, type Workspace } from "./workspace.ts";
 import type { Methodology } from "./methodology.ts";
+import type { Isolation } from "./worktree.ts";
 
 export interface FlowUI {
   print(text: string): void;
@@ -22,6 +23,8 @@ export interface FlowDeps {
   /** Sends a message to the agent. False when the user stopped the reply. */
   turn(message: string): Promise<boolean>;
   checks(id: string): Promise<CheckResult[]>;
+  /** Present when tasks are built in their own worktree. */
+  trees?: Isolation;
 }
 
 export function readyToApprove(task: Task, methodology: Methodology): boolean {
@@ -46,7 +49,9 @@ function summary(task: Task): string {
   ].join("\n");
 }
 
-async function build({ workspace, turn }: FlowDeps, id: string): Promise<boolean> {
+async function build({ workspace, turn, trees, ui }: FlowDeps, id: string): Promise<boolean> {
+  // Before moving the task, so a failure leaves it ready to retry.
+  if (trees) ui.print(await trees.isolate(id));
   const started = transition(workspace.registry.load(id), "in_progress", { methodology: workspace.methodology });
   if (!started.ok) throw new Error(started.reasons.join("; "));
   workspace.registry.save(started.task);
@@ -78,7 +83,8 @@ async function answerQuestions({ workspace, ui, turn }: FlowDeps, id: string): P
 
 /** Returns false when there is nothing to decide, or the user prefers to keep talking. */
 async function decide(deps: FlowDeps): Promise<boolean> {
-  const { workspace, ui, by, turn } = deps;
+  const { workspace, ui, by, turn, trees } = deps;
+  trees?.sync();
   const task = activeTask(workspace);
   if (!task || task.meta.blocked) return false;
   const { id, status } = task.meta;
@@ -134,15 +140,18 @@ async function decide(deps: FlowDeps): Promise<boolean> {
   ui.print(taskDiff(workspace, current));
   ui.print(`Acceptance criteria:\n${criteria(current.body).map((c) => `  - ${c.text}`).join("\n")}`);
   const choice = await ui.choose("Accepting confirms every criterion above is met.", [
-    { value: "accept", label: "Accept", hint: "mark the task as done" },
+    { value: "accept", label: trees && current.meta.branch ? trees.deliveryLabel : "Accept", hint: "mark the task as done" },
     { value: "reject", label: "Reject", hint: "say what is wrong and the agent fixes it" },
     { value: "later", label: "Decide later" },
   ]);
   if (choice === "accept") {
     const result = acceptResult(workspace, id, by);
     ui.print(result.ok ? `${id} is done.` : `Not done: ${result.reasons.join("; ")}`);
+    if (!result.ok) return false;
+    const delivered = trees?.deliver(id);
+    if (delivered) ui.print(delivered);
     // The session is free to work on another task.
-    if (result.ok) workspace.activeTaskId = undefined;
+    workspace.activeTaskId = undefined;
     return false;
   }
   if (choice !== "reject") return false;

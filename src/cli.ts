@@ -24,6 +24,7 @@ import { runSetup } from "./setup.ts";
 import { openQuestions, serializeTask } from "./task.ts";
 import { activate, activeTask, type Workspace } from "./workspace.ts";
 import { runChecks } from "./verify.ts";
+import { isolation } from "./worktree.ts";
 
 const root = process.cwd();
 const USAGE = `Usage:
@@ -87,7 +88,7 @@ const workspace: Workspace = {
   confirm: async (question) => (await terminal.question(`${question} [y/N] `)).trim().toLowerCase() === "y",
   revision() {
     try {
-      return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+      return execFileSync("git", ["rev-parse", "HEAD"], { cwd: workspace.root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
     } catch {
       return undefined;
     }
@@ -134,11 +135,17 @@ async function cancellable<T>(work: (signal: AbortSignal) => Promise<T>): Promis
   }
 }
 
+const delivery = workspace.methodology.delivery ?? "pr";
+// Without a commit there is nothing to branch from.
+const trees = delivery !== "none" && workspace.revision() ? isolation(workspace, root, delivery) : undefined;
+
 const flow: FlowDeps = {
+  trees,
   workspace,
   by: userInfo().username,
   turn: (message) =>
     cancellable(async (signal) => {
+      trees?.sync();
       const answer = reply(log);
       let show = true;
       try {
@@ -152,7 +159,7 @@ const flow: FlowDeps = {
       }
       return !signal.aborted;
     }),
-  checks: (id) => cancellable((signal) => runChecks(workspace, id, signal)),
+  checks: (id) => cancellable((signal) => (trees?.sync(), runChecks(workspace, id, signal))),
   ui: {
     print: (text) => console.log(text),
     // Without a terminal there is nobody to choose.

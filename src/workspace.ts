@@ -13,6 +13,8 @@ export interface Workspace {
   baseline: Set<string>;
   /** Asks the human. Only used where no OS sandbox is available. */
   confirm?(question: string): Promise<boolean>;
+  /** Tasks are built in their own worktree, so only the harness may start them. */
+  isolated?: boolean;
   /** Number of user messages in this session. */
   turn?: number;
   /** Turn in which each question was asked. */

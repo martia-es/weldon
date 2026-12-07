@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
-import { DEFAULT_METHODOLOGY, parseMethodology, type Condition, type Gates, type Methodology } from "./methodology.ts";
+import { DEFAULT_METHODOLOGY, parseMethodology, type Condition, type Delivery, type Gates, type Methodology } from "./methodology.ts";
 import type { Prompter } from "./prompt.ts";
 
-export function serializeMethodology({ checks, gates, types, guidance }: Methodology): string {
-  return `---\n${stringify({ checks, gates, types })}---\n${guidance}\n`;
+export function serializeMethodology({ checks, gates, types, guidance, delivery, setup }: Methodology): string {
+  return `---\n${stringify({ delivery, setup, checks, gates, types })}---\n${guidance}\n`;
 }
 
 // Only these can be turned off. Without a file list any file may be edited, and without
@@ -67,6 +67,24 @@ async function askChecks(prompt: Prompter, root: string): Promise<Record<string,
   return checks;
 }
 
+const INSTALL: [string, string][] = [
+  ["package-lock.json", "npm ci"],
+  ["pnpm-lock.yaml", "pnpm install --frozen-lockfile"],
+  ["yarn.lock", "yarn install --frozen-lockfile"],
+  ["uv.lock", "uv sync"],
+];
+
+async function askDelivery(prompt: Prompter, root: string): Promise<Pick<Methodology, "delivery" | "setup">> {
+  const delivery = await prompt.choose<Delivery>("How should each task be built and delivered?", [
+    { value: "pr", label: "Own worktree, then push and open a PR", hint: "needs a Git remote and the gh CLI" },
+    { value: "local", label: "Own worktree, keep the branch", hint: "you merge it yourself" },
+    { value: "none", label: "In this folder", hint: "no branch; uncommitted work of yours can block commits" },
+  ]);
+  const install = INSTALL.find(([lock]) => existsSync(join(root, lock)))?.[1];
+  const prepare = delivery !== "none" && install && (await prompt.confirm(`A new worktree has no dependencies. Run "${install}" in each one?`));
+  return { delivery, ...(prepare ? { setup: install } : {}) };
+}
+
 function ignoresWeldon(root: string): boolean {
   try {
     execFileSync("git", ["check-ignore", "-q", ".weldon/tasks"], { cwd: root, stdio: "ignore" });
@@ -113,8 +131,10 @@ export async function runInit(prompt: Prompter, root: string, home = homedir()):
   const declared = Object.keys(methodology.checks).length > 0;
   if (declared) prompt.say(`\nChecks already defined: ${Object.values(methodology.checks).join(", ")}`);
   const checks = !declared && needsChecks ? await askChecks(prompt, root) : methodology.checks;
+  const delivery = methodology.delivery ? {} : await askDelivery(prompt, root);
   // An untouched copy keeps the comments of the personal file.
-  const content = copied !== undefined && checks === methodology.checks ? copied : serializeMethodology({ ...methodology, checks });
+  const untouched = checks === methodology.checks && methodology.delivery;
+  const content = copied !== undefined && untouched ? copied : serializeMethodology({ ...methodology, ...delivery, checks });
 
   mkdirSync(join(root, ".weldon"), { recursive: true });
   writeFileSync(target, content);

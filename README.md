@@ -81,6 +81,17 @@ A full journey:
 
 Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
 
+### Worktrees and delivery
+
+Each task is built on its own branch (`weldon/<id>-<title>`), starting from your current branch, in `../<project>.worktrees/<id>`. Your uncommitted work is left alone. Set it in the methodology (`weldon init` asks):
+
+```yaml
+delivery: pr      # push and open a PR with `gh` on accept; "local" keeps the branch; "none" builds in place
+setup: npm ci     # optional, prepares each new worktree
+```
+
+After accepting, the worktree is removed; the branch stays. If publishing fails, or there is uncommitted work, the worktree is kept. The push skips Git hooks, which could run code outside the sandbox.
+
 ### Manual configuration
 
 Weldon uses two files in `~/.weldon/`:

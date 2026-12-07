@@ -42,6 +42,10 @@ export interface TaskMeta {
   verifications: Verification[];
   approvals: Approval[];
   created: string;
+  /** Branch the task is built on, and the one it started from. */
+  branch?: string;
+  base?: string;
+  pr?: string;
 }
 
 export interface Task {

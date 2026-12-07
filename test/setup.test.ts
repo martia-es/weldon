@@ -43,9 +43,9 @@ test("setup saves the model and a private key, keeping other variables", async (
 test("init writes the default methodology with the detected checks", async () => {
   const [root, home] = [temp(), temp()];
   writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
-  // default, keep the detected check, no custom check, ignore .weldon
-  await runInit(scripted(0, undefined, false, true), root, home);
-  assert.deepEqual(loadMethodology(root, home), { ...DEFAULT_METHODOLOGY, checks: { test: "npm run test" } });
+  // default, keep the detected check, no custom check, deliver with a PR, ignore .weldon
+  await runInit(scripted(0, undefined, false, 0, true), root, home);
+  assert.deepEqual(loadMethodology(root, home), { ...DEFAULT_METHODOLOGY, checks: { test: "npm run test" }, delivery: "pr" });
   assert.equal(readFileSync(join(root, ".gitignore"), "utf8"), ".weldon/\n");
 });
 
@@ -53,7 +53,7 @@ test("init copies the personal methodology untouched when it has checks", async 
   const [root, home] = [temp(), temp()];
   await runSetup(scripted(0, 0, "sk-test", false, 1, [1, 2, 3, 4, 5], "Be brief."), home);
   const personal = join(home, ".weldon", "methodology.md");
-  const content = readFileSync(personal, "utf8").replace("checks: {}", "# mine\nchecks: { test: make test }");
+  const content = readFileSync(personal, "utf8").replace("checks: {}", "# mine\ndelivery: local\nchecks: { test: make test }");
   writeFileSync(personal, content);
   await runInit(scripted(1, false), root, home);
   assert.equal(readFileSync(join(root, ".weldon", "methodology.md"), "utf8"), content);
@@ -63,7 +63,7 @@ test("init copies the personal methodology untouched when it has checks", async 
 test("a new methodology cannot drop approvals or the file list", async () => {
   const [root, home] = [temp(), temp()];
   // nothing ticked, no guidance, no .gitignore
-  await runInit(scripted(1, [], "", false), root, home);
+  await runInit(scripted(1, [], "", 2, false), root, home);
   assert.deepEqual(loadMethodology(root, home).gates, {
     todo: ["acceptance_criteria", "files", "approval:definition"],
     verify: [],

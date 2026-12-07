@@ -22,11 +22,18 @@ export const CONDITIONS = [
 export type Condition = (typeof CONDITIONS)[number];
 export type Gates = Partial<Record<Status, Condition[]>>;
 
+export const DELIVERIES = ["pr", "local", "none"] as const;
+export type Delivery = (typeof DELIVERIES)[number];
+
 export interface Methodology {
   checks: Record<string, string>;
   gates: Gates;
   types: Partial<Record<TaskType, { gates?: Gates }>>;
   guidance: string;
+  /** What happens to accepted work. "none" builds in the project folder. Defaults to "pr". */
+  delivery?: Delivery;
+  /** Command that prepares a new worktree, e.g. installing dependencies. */
+  setup?: string;
 }
 
 export const DEFAULT_METHODOLOGY: Methodology = {
@@ -58,7 +65,16 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   if (!data.gates) throw new Error(`${source}: missing "gates"`);
   validateGates(data.gates, source);
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
-  return { checks: data.checks ?? {}, gates: data.gates, types: data.types ?? {}, guidance: document.body.trim() };
+  const { delivery, setup } = data;
+  if (delivery !== undefined && !DELIVERIES.includes(delivery)) throw new Error(`${source}: unknown delivery "${delivery}"`);
+  return {
+    checks: data.checks ?? {},
+    gates: data.gates,
+    types: data.types ?? {},
+    guidance: document.body.trim(),
+    ...(delivery ? { delivery } : {}),
+    ...(setup ? { setup } : {}),
+  };
 }
 
 /** Project replaces user, which replaces the default. No merging. */

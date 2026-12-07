@@ -70,6 +70,9 @@ const requestTransition: Tool = {
   allowedIn: always,
   execute({ workspace, task, args }) {
     if (!task) throw new Error("There is no active task");
+    if (workspace.isolated && task.meta.status === "todo" && args.to === "in_progress") {
+      throw new Error("Only the user starts building, from the menu (/approve)");
+    }
     const result = transition(task, text(args, "to") as Status, { methodology: workspace.methodology, revision: workspace.revision() });
     if (!result.ok) throw new Error(result.reasons.join("; "));
     workspace.registry.save(result.task);
