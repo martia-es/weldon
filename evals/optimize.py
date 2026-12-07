@@ -7,7 +7,6 @@ Only the `train` split is used. `validation` stays untouched to judge the result
 
 import argparse
 import json
-import os
 import random
 import subprocess
 import tempfile
@@ -103,9 +102,6 @@ def main():
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
-    if not os.environ.get("WELDON_MODEL"):
-        raise SystemExit("Set WELDON_MODEL")
-
     data = json.loads(subprocess.check_output([*NODE, "evals/stats.ts", "--json"], cwd=ROOT))
     train, select = split_by_group(data["cases"], args.train, args.select, args.seed)
     budget = Budget(args.max_cost)

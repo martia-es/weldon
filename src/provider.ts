@@ -34,6 +34,9 @@ interface Config {
 }
 
 export function loadProvider(home = homedir()): { provider: ModelProvider; name: string } {
+  // Keys can live here, outside any repository. Variables already set take precedence.
+  const envFile = join(home, ".weldon", ".env");
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
   const path = join(home, ".weldon", "config.yaml");
   const config: Config = existsSync(path) ? (parse(readFileSync(path, "utf8")) ?? {}) : {};
   const name = process.env.WELDON_MODEL ?? config.model;

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { dirtyFiles } from "../src/code-tools.ts";
 import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
 import { TaskRegistry } from "../src/registry.ts";
-import { hasSandbox } from "../src/sandbox.ts";
+import { hasSandbox, sandboxCommand } from "../src/sandbox.ts";
 import { allowedTools, runTool } from "../src/tools/index.ts";
 import type { Workspace } from "../src/workspace.ts";
 
@@ -105,4 +105,12 @@ test("commit hooks cannot change Weldon state", { skip: !hasSandbox() }, async (
   await edit("hello.txt", "hello\n");
   await call("git_commit", { message: "Add greeting" }).catch(() => {});
   assert.doesNotMatch(readFileSync(join(root, ".weldon/tasks/T-0001.md"), "utf8"), /forged/);
+});
+
+test("sandboxed commands cannot read the key file", { skip: !hasSandbox() }, () => {
+  const home = mkdtempSync(join(tmpdir(), "weldon-home-"));
+  mkdirSync(join(home, ".weldon"));
+  writeFileSync(join(home, ".weldon/.env"), "ANTHROPIC_API_KEY=secret-value\n");
+  const argv = sandboxCommand(home, ["/bin/cat", ".weldon/.env"], { home });
+  assert.throws(() => execFileSync(argv[0]!, argv.slice(1), { cwd: home, stdio: "pipe" }), /not permitted/);
 });

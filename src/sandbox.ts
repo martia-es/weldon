@@ -34,6 +34,8 @@ export function sandboxProfile(root: string, { allowGit = false, home = homedir(
     "(deny file-write*)",
     `(allow file-write* ${writable.map((p) => rule("subpath", p)).join(" ")})`,
     `(deny file-write* ${locked.map((p) => rule("subpath", p)).join(" ")} ${pinned.map((p) => rule("literal", p)).join(" ")})`,
+    // Commands do not receive the keys, so they must not read them from disk either.
+    `(deny file-read* ${rule("literal", join(real(home), ".weldon", ".env"))})`,
     // Ways of asking an unsandboxed process to act.
     "(deny appleevent-send)",
     "(deny lsopen)",
