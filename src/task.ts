@@ -72,6 +72,28 @@ export function sections(body: string): Map<string, string> {
   return result;
 }
 
+/** Questions not yet marked as answered. Any other text in the section counts as open. */
+export function openQuestions(body: string): string[] {
+  const section = sections(body).get("Open questions") ?? "";
+  return section
+    .split("\n")
+    .filter((line) => line.trim() && !/^- \[[xX]\] /.test(line))
+    .map((line) => line.replace(/^- \[ \] /, ""));
+}
+
+/** Paths the task may change: exact files, or folders ending in "/". */
+export function allowedFiles(body: string): string[] {
+  return (sections(body).get("Files") ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*- /, "").replace(/`/g, "").trim().replace(/^\.\//, ""))
+    .filter(Boolean);
+}
+
+/** An empty list means the task does not restrict files. */
+export function fileAllowed(allowed: string[], path: string): boolean {
+  return allowed.length === 0 || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
+}
+
 export function criteria(body: string): { text: string; checked: boolean }[] {
   const section = sections(body).get("Acceptance criteria") ?? "";
   return [...section.matchAll(/^\s*- \[([ xX])\] +(.+)$/gm)].map((m) => ({
@@ -86,8 +108,10 @@ const DEFINITION_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of sco
 export function definitionHash(task: Task): string {
   const all = sections(task.body);
   const content = DEFINITION_SECTIONS.map((name) => (all.get(name) ?? "").replace(/- \[[xX]\]/g, "- [ ]"));
+  // Added only when present, so approvals given before these sections existed stay valid.
+  const extra = ["Open questions", "Files"].flatMap((name) => (all.get(name) ? [name, all.get(name)] : []));
   return createHash("sha256")
-    .update(JSON.stringify([task.meta.title, task.meta.type, content]))
+    .update(JSON.stringify([task.meta.title, task.meta.type, content, ...extra]))
     .digest("hex")
     .slice(0, 12);
 }

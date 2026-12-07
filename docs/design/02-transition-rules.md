@@ -12,7 +12,7 @@ checks:
   test: npm test          # commands defined by each project
   lint: npm run lint
 gates:
-  todo:   [problem, expected_outcome, scope, acceptance_criteria, verification_plan, approval:definition]
+  todo:   [problem, expected_outcome, scope, acceptance_criteria, files, verification_plan, approval:definition]
   verify: [commits]
   done:   [criteria_checked, checks_passed, approval:result]
 types:
@@ -30,6 +30,7 @@ Write acceptance criteria that can be observed and tested.
 | --- | --- |
 | `problem`, `expected_outcome`, `scope`, `verification_plan`, `deliverable` | The section exists and is not empty. |
 | `acceptance_criteria` | At least one criterion is listed. |
+| `files` | The task lists at least one file or folder it may change. |
 | `commits` | At least one commit is linked. |
 | `criteria_checked` | Every criterion is checked. |
 | `checks_passed` | Every command in `checks` exited 0 on the current revision. |
@@ -39,6 +40,7 @@ Write acceptance criteria that can be observed and tested.
 
 - Transitions not listed in a gate (such as going back) need no conditions.
 - Moving from `todo` to `in_progress` re-evaluates the `todo` gate, so a definition edited after approval cannot start.
+- A definition with open questions cannot be approved. This rule is not configurable.
 - A blocked task cannot move.
 - A rejected transition returns every unmet condition.
 - Only the human can grant an approval; the model has no tool for it.

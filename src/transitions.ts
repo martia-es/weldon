@@ -1,5 +1,5 @@
 import type { Condition, Methodology } from "./methodology.ts";
-import { addHistory, criteria, definitionHash, sections, type Approval, type Status, type Task } from "./task.ts";
+import { addHistory, allowedFiles, criteria, definitionHash, openQuestions, sections, type Approval, type Status, type Task } from "./task.ts";
 
 const ALLOWED: Record<Status, Status[]> = {
   backlog: ["definition"],
@@ -39,6 +39,8 @@ function unmet(condition: Condition, task: Task, context: Context): string | und
       return section("Deliverable");
     case "acceptance_criteria":
       return criteria(task.body).length > 0 ? undefined : "No acceptance criteria listed";
+    case "files":
+      return allowedFiles(task.body).length > 0 ? undefined : 'Section "Files" lists no files';
     case "commits":
       return task.meta.commits.length > 0 ? undefined : "No commit is linked";
     case "criteria_checked": {
@@ -89,6 +91,9 @@ export function transition(task: Task, to: Status, context: Context): Transition
 export function approve(task: Task, kind: Approval["kind"], by: string, context: Context): Task {
   const expected: Status = kind === "definition" ? "definition" : "verify";
   if (task.meta.status !== expected) throw new Error(`A ${kind} is approved in ${expected}, not ${task.meta.status}`);
+  // Not configurable: an unanswered question must never be approved.
+  const open = openQuestions(task.body);
+  if (kind === "definition" && open.length > 0) throw new Error(`Answer the open questions first: ${open.join(" | ")}`);
   const revision = kind === "definition" ? definitionHash(task) : context.revision;
   if (!revision) throw new Error("Approving a result requires the code revision");
   const at = (context.now ?? new Date()).toISOString();

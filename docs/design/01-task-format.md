@@ -35,6 +35,10 @@ created: 2026-12-07
 ## Out of scope
 ## Acceptance criteria
 - [ ] AC1: An expired link is rejected.
+## Files
+- src/auth/
+## Open questions
+- [x] Does SMS count? → No.
 ## Verification plan
 ## Decisions
 ## History

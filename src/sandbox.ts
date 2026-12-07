@@ -1,0 +1,83 @@
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+export const hasSandbox = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
+
+const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+
+function gitDirs(root: string): string[] {
+  try {
+    const out = execFileSync("git", ["rev-parse", "--git-dir", "--git-common-dir"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
+    return out.toString().trim().split("\n").map((dir) => real(resolve(root, dir)));
+  } catch {
+    return [];
+  }
+}
+
+/** Writes are limited to the project and temporary or cache folders. Weldon state, and Git unless committing, stay read-only. */
+export function sandboxProfile(root: string, { allowGit = false, home = homedir() } = {}): string {
+  const base = real(root);
+  const writable = [base, real(tmpdir()), "/private/tmp", "/dev", join(real(home), ".npm"), join(real(home), ".cache")];
+  const locked = [join(base, ".weldon"), join(real(home), ".weldon")];
+  const git = [join(base, ".git"), ...gitDirs(base)];
+  if (allowGit) writable.push(...git);
+  else locked.push(...git);
+  // Renaming the project or a parent folder would move protected paths out of reach of the rules.
+  const pinned = [base];
+  while (dirname(pinned.at(-1)!) !== pinned.at(-1)) pinned.push(dirname(pinned.at(-1)!));
+  const rule = (kind: string, path: string) => `(${kind} ${JSON.stringify(path)})`;
+  return [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    `(allow file-write* ${writable.map((p) => rule("subpath", p)).join(" ")})`,
+    `(deny file-write* ${locked.map((p) => rule("subpath", p)).join(" ")} ${pinned.map((p) => rule("literal", p)).join(" ")})`,
+    // Ways of asking an unsandboxed process to act.
+    "(deny appleevent-send)",
+    "(deny lsopen)",
+    '(deny process-exec (literal "/bin/launchctl"))',
+  ].join("\n");
+}
+
+/** Credentials are not passed to commands the model writes. */
+export function commandEnv(env = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(name)));
+}
+
+export interface RunResult {
+  code: number;
+  output: string;
+}
+
+export function run(argv: string[], cwd: string, signal?: AbortSignal, timeoutMs = 120_000): Promise<RunResult> {
+  return new Promise((done, fail) => {
+    // Own process group, so background children are killed with the command.
+    const child = spawn(argv[0]!, argv.slice(1), { cwd, env: commandEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    let stopped = "";
+    const collect = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-30_000));
+    child.stdout.on("data", collect);
+    child.stderr.on("data", collect);
+    const kill = (reason = "") => {
+      stopped ||= reason;
+      try {
+        process.kill(-child.pid!, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    };
+    const timer = setTimeout(() => kill("Timed out"), timeoutMs);
+    const abort = () => kill("Cancelled by the user");
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+    child.on("exit", () => kill());
+    child.on("error", fail);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      done({ code: stopped ? 1 : (code ?? 1), output: stopped ? `${output}\n${stopped}` : output });
+    });
+  });
+}

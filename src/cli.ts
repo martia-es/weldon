@@ -5,10 +5,11 @@ import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { runTurn, Session } from "./agent.ts";
+import { dirtyFiles } from "./code-tools.ts";
 import { loadMethodology } from "./methodology.ts";
 import { loadProvider } from "./provider.ts";
 import { TaskRegistry } from "./registry.ts";
-import { serializeTask } from "./task.ts";
+import { openQuestions, serializeTask } from "./task.ts";
 import { activate, activeTask, type Workspace } from "./tools.ts";
 import { approve, transition } from "./transitions.ts";
 
@@ -20,6 +21,8 @@ const workspace: Workspace = {
   registry: new TaskRegistry(root),
   methodology: loadMethodology(root),
   sessionId,
+  baseline: new Set(dirtyFiles(root)),
+  confirm: async (question) => (await terminal.question(`${question} [y/N] `)).trim().toLowerCase() === "y",
   revision() {
     try {
       return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
@@ -52,13 +55,21 @@ for (;;) {
         console.log("Only a task in definition can be approved for now.");
         continue;
       }
+      const open = openQuestions(task.body);
+      if (open.length > 0) {
+        console.log(`Cannot approve, unanswered questions:\n- ${open.join("\n- ")}`);
+        continue;
+      }
       console.log(serializeTask(task));
       if ((await terminal.question(`Approve the definition of ${task.meta.id}? [y/N] `)).trim().toLowerCase() !== "y") continue;
       const context = { methodology: workspace.methodology };
       const approved = approve(task, "definition", userInfo().username, context);
       const result = transition(approved, "todo", context);
       workspace.registry.save(result.ok ? result.task : approved);
-      console.log(result.ok ? "Approved and moved to todo." : `Approved, still missing: ${result.reasons.join("; ")}`);
+      const outcome = result.ok ? "Approved and moved to todo." : `Approved, still missing: ${result.reasons.join("; ")}`;
+      console.log(outcome);
+      // Tell the model, which otherwise only knows the conversation.
+      session.add({ role: "user", content: `[Weldon] The user ran /approve on ${task.meta.id}. ${outcome}`, timestamp: Date.now() });
     } else if (command!.startsWith("/")) console.log(`Unknown command: ${command}`);
     else {
       running = new AbortController();

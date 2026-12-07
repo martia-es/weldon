@@ -18,6 +18,7 @@ function define(task: Task): Task {
     .replace("## Expected outcome\n", "## Expected outcome\nThey recover it.\n")
     .replace("## Scope\n", "## Scope\nEmail only.\n")
     .replace("## Acceptance criteria\n", "## Acceptance criteria\n- [ ] Expired links are rejected.\n")
+    .replace("## Files\n", "## Files\n- src/\n")
     .replace("## Verification plan\n", "## Verification plan\nIntegration tests.\n");
   return { ...task, body };
 }
@@ -34,7 +35,7 @@ test("an undefined task stays in definition and lists every missing condition", 
   const task = move(newRegistry().create("Recovery"), "definition");
   const result = transition(task, "todo", context);
   assert.ok(!result.ok);
-  assert.equal(result.reasons.length, 6);
+  assert.equal(result.reasons.length, 7);
   assert.ok(!transition(task, "in_progress", context).ok);
 });
 

@@ -5,11 +5,14 @@ import type { AssistantMessage, Message, ModelProvider } from "./provider.ts";
 import { serializeTask } from "./task.ts";
 import { activeTask, allowedTools, runTool, type Workspace } from "./tools.ts";
 
-const INSTRUCTIONS = `You are Weldon. You help the user define software work before it is built.
+const INSTRUCTIONS = `You are Weldon. You help the user define software work and then build it.
 Capture each need as a task and move it to definition right away. In definition, investigate the project first, then ask only the open decisions, a few at a time.
+Record every doubt with ask_question, and record the user's replies with answer_question. Before approval, list in "Files" what will change.
 Record answers in the task. Never invent decisions for the user. When you ask, include your recommendation; if the user accepts it, that is their decision: record it. Before asking for approval, re-read the whole task and fix or ask about contradictions between scope, exclusions, decisions and acceptance criteria.
 Only the user can approve: ask them to type /approve.
-You cannot modify code yet.`;
+Code can only change while the task is in_progress. Request that transition when the user asks you to start.
+While implementing, stay within the approved scope; if it must change, or something is ambiguous, return the task to definition and ask.
+Run the project tests, commit with git_commit, then request verify.`;
 
 /** Append-only JSONL transcript. */
 export class Session {
@@ -45,12 +48,14 @@ export interface RunOptions {
 function systemPrompt(workspace: Workspace): string {
   const task = activeTask(workspace);
   const parts = [INSTRUCTIONS, workspace.methodology.guidance];
-  parts.push(task ? `Active task:\n${serializeTask(task)}` : "There is no active task.");
+  // Stated in words because models tend to trust earlier conversation over the frontmatter.
+  parts.push(task ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}` : "There is no active task.");
   return parts.filter(Boolean).join("\n\n");
 }
 
 export async function runTurn(input: string, options: RunOptions): Promise<void> {
   const { provider, workspace, session, signal, maxSteps = 20 } = options;
+  workspace.turn = (workspace.turn ?? 0) + 1;
   session.add({ role: "user", content: input, timestamp: Date.now() });
 
   for (let step = 0; step < maxSteps && !signal.aborted; step++) {
@@ -78,7 +83,7 @@ export async function runTurn(input: string, options: RunOptions): Promise<void>
       else if (reply.stopReason === "length") output = "Not executed: the response was truncated. Repeat the call.";
       else {
         try {
-          output = runTool(workspace, call.name, call.arguments);
+          output = await runTool(workspace, call.name, call.arguments, signal);
           isError = false;
         } catch (error) {
           output = error instanceof Error ? error.message : String(error);

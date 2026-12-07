@@ -11,6 +11,7 @@ export const CONDITIONS = [
   "verification_plan",
   "deliverable",
   "acceptance_criteria",
+  "files",
   "commits",
   "criteria_checked",
   "checks_passed",
@@ -30,11 +31,11 @@ export interface Methodology {
 export const DEFAULT_METHODOLOGY: Methodology = {
   checks: {},
   gates: {
-    todo: ["problem", "expected_outcome", "scope", "acceptance_criteria", "verification_plan", "approval:definition"],
+    todo: ["problem", "expected_outcome", "scope", "acceptance_criteria", "files", "verification_plan", "approval:definition"],
     verify: ["commits"],
     done: ["criteria_checked", "checks_passed", "approval:result"],
   },
-  types: { investigation: { gates: { verify: ["deliverable"], done: ["criteria_checked", "approval:result"] } } },
+  types: { investigation: { gates: { todo: ["problem", "expected_outcome", "scope", "acceptance_criteria", "verification_plan", "approval:definition"], verify: ["deliverable"], done: ["criteria_checked", "approval:result"] } } },
   guidance: "",
 };
 

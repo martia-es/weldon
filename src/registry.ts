@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import { parseTask, serializeTask, type Task, type TaskType } from "./task.ts";
 
-const TEMPLATE = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Verification plan", "Decisions", "History"]
+const TEMPLATE = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Open questions", "Decisions", "History"]
   .map((title) => `## ${title}\n`)
   .join("\n");
 

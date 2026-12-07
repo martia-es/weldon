@@ -13,7 +13,7 @@ import { runTool, type Workspace } from "../src/tools.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { root, registry: new TaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined };
+  const workspace: Workspace = { root, registry: new TaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
@@ -64,14 +64,14 @@ test("truncated tool calls are not executed", async () => {
   assert.equal(results().length, 1);
 });
 
-test("update_task cannot forge history and reads stay inside the project", () => {
+test("update_task cannot forge history and reads stay inside the project", async () => {
   const { root, workspace } = setup();
-  runTool(workspace, "create_task", { title: "Recovery", type: "feature" });
-  runTool(workspace, "request_transition", { to: "definition" });
-  assert.throws(() => runTool(workspace, "update_task", { section: "History", content: "x" }), /cannot be changed/);
-  assert.throws(() => runTool(workspace, "update_task", { section: "Scope", content: "a\n## History\nb" }), /headings/);
-  assert.throws(() => runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- Links expire." }), /- \[ \]/);
-  runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- [ ] Links expire." });
+  await runTool(workspace, "create_task", { title: "Recovery", type: "feature" });
+  await runTool(workspace, "request_transition", { to: "definition" });
+  await assert.rejects(runTool(workspace, "update_task", { section: "History", content: "x" }), /cannot be changed/);
+  await assert.rejects(runTool(workspace, "update_task", { section: "Scope", content: "a\n## History\nb" }), /headings/);
+  await assert.rejects(runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- Links expire." }), /- \[ \]/);
+  await runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- [ ] Links expire." });
   symlinkSync("/etc/hosts", join(root, "link"));
-  assert.throws(() => runTool(workspace, "read_file", { path: "link" }), /outside/);
+  await assert.rejects(runTool(workspace, "read_file", { path: "link" }), /outside/);
 });
