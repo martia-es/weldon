@@ -41,7 +41,7 @@ Write acceptance criteria that can be observed and tested.
 - Transitions not listed in a gate (such as going back) need no conditions.
 - Moving from `todo` to `in_progress` re-evaluates the `todo` gate, so a definition edited after approval cannot start.
 - A definition with open questions cannot be approved. This rule is not configurable.
-- When the code or a common convention clearly points to an answer, the agent assumes it and writes "Assumed: ..." in Decisions; `/approve` lists these. Otherwise it asks.
+- The agent assumes an answer only when the code or data already shows it, or it keeps the current behavior, and writes "Assumed: ..." in Decisions; `/approve` lists these. It asks about unstated values, formats, missing fields and vague words.
 - Checks run when the human types `/approve` on a task in `verify`. Accepting there confirms every acceptance criterion; `/reject <reason>` returns the task to `in_progress`.
 - A blocked task cannot move.
 - A rejected transition returns every unmet condition.
