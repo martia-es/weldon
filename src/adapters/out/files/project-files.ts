@@ -59,9 +59,9 @@ function writablePath(root: string, path: string): string {
   return full;
 }
 
-function editFile(root: string, path: string, oldText: string, newText: string, allowed: string[]): string {
+function editFile(root: string, path: string, oldText: string, newText: string, allowed: string[] | undefined): string {
   const full = writablePath(root, path);
-  if (!fileAllowed(allowed, relative(realpathSync(root), full))) throw new Error(outOfScope([path], allowed));
+  if (!fileAllowed(allowed, relative(realpathSync(root), full))) throw new Error(outOfScope([path], allowed!));
   if (!oldText) {
     if (existsSync(full)) throw new Error("File exists; provide old_text to change it");
     mkdirSync(dirname(full), { recursive: true });

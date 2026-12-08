@@ -19,6 +19,7 @@ import type { FlowDeps } from "../../../application/flow.ts";
 import { runInit } from "../../../application/init.ts";
 import { runSetup } from "../../../application/setup.ts";
 import { runChecks } from "../../../application/verify.ts";
+import { resumedBaseline } from "../../../application/baseline.ts";
 import { chooseSession } from "./commands/resume.ts";
 import { showTurn } from "./turn.ts";
 import { repl } from "./repl.ts";
@@ -76,6 +77,8 @@ const workspace: Workspace = {
   confirm,
 };
 const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
+// What this session left uncommitted is still its own work.
+if (resume) workspace.baseline = resumedBaseline(workspace, session.left);
 // Back to the unfinished task this session was working on.
 if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
 const terminal = openTerminal();
