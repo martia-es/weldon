@@ -125,9 +125,18 @@ export function allowedFiles(body: string): string[] {
     .filter(Boolean);
 }
 
-/** An empty list means the task does not restrict files. */
-export function fileAllowed(allowed: string[], path: string): boolean {
-  return allowed.length === 0 || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
+/**
+ * What the task may change: undefined is anything, an empty list is nothing. An investigation is not required to
+ * list files, so without them it changes none.
+ */
+export function writeScope(task: Task): string[] | undefined {
+  const files = allowedFiles(task.body);
+  if (files.length > 0) return files;
+  return task.meta.type === "investigation" ? [] : undefined;
+}
+
+export function fileAllowed(allowed: string[] | undefined, path: string): boolean {
+  return allowed === undefined || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
 }
 
 /** Decisions the agent took on its own, to show them to the human before approval. */
@@ -178,5 +187,6 @@ export function addHistory(body: string, entry: string): string {
 }
 
 export function outOfScope(files: string[], allowed: string[]): string {
+  if (allowed.length === 0) return `Cannot change ${files.join(", ")}: this task lists no files. To change any, return the task to definition and list them in Files.`;
   return `Not in the approved files: ${files.join(", ")}. Approved: ${allowed.join(", ")}. To change them, return the task to definition.`;
 }

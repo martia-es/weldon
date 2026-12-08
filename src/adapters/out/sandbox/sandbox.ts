@@ -18,11 +18,13 @@ function gitDirs(root: string): string[] {
 }
 
 /** Writes are limited to the project and temporary or cache folders. Weldon state, and Git unless committing, stay read-only. Network stays on this machine unless allowed. */
-export function sandboxProfile(root: string, { allowGit = false, allowNetwork = false, home = homedir() } = {}): string {
+export function sandboxProfile(root: string, { allowGit = false, allowNetwork = false, readOnly = false, home = homedir() } = {}): string {
   const base = real(root);
   const writable = [base, real(tmpdir()), "/private/tmp", "/dev", join(real(home), ".npm"), join(real(home), ".cache")];
   const locked = [join(base, ".weldon"), join(real(home), ".weldon")];
   const git = [join(base, ".git"), ...gitDirs(base)];
+  // Denied explicitly, because the project may sit inside a writable folder.
+  if (readOnly) locked.push(base);
   if (allowGit) writable.push(...git);
   else locked.push(...git);
   // Renaming the project or a parent folder would move protected paths out of reach of the rules.

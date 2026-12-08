@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
+import { hasSandbox } from "../src/adapters/out/sandbox/sandbox.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
 import { assumptions } from "../src/domain/task/task.ts";
@@ -49,6 +50,22 @@ test("only the approved files can be edited or committed", async () => {
   await call("edit_file", { path: "src/a.js", old_text: "", new_text: "x" });
   writeFileSync(join(root, "other.js"), "written by a command");
   await assert.rejects(call("git_commit", { message: "Change" }), /other\.js/);
+});
+
+test("an investigation without listed files cannot change the project", async () => {
+  const { root, registry, call } = setup();
+  await call("create_task", { title: "Why does login fail", type: "investigation" });
+  const task = registry.load("T-0001");
+  task.meta.status = "in_progress";
+  registry.save(task);
+  await assert.rejects(call("edit_file", { path: "a.js", old_text: "", new_text: "x" }), /lists no files/);
+  if (hasSandbox()) {
+    await assert.rejects(call("bash", { command: "echo x > a.js" }));
+    assert.ok(!existsSync(join(root, "a.js")));
+    assert.match(await call("bash", { command: "echo ok" }), /ok/);
+  }
+  writeFileSync(join(root, "b.js"), "x");
+  await assert.rejects(call("git_commit", { message: "Change" }), /lists no files/);
 });
 
 test("assumptions are listed for the human", () => {

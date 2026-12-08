@@ -9,6 +9,8 @@ export interface RunRequest {
   cwd: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** The project cannot be written, only temporary and cache folders. */
+  readOnly?: boolean;
   /** Only committing may change Git state. */
   allowGit?: boolean;
   /** Without it an isolated command only reaches this machine. Never taken from the model. */
@@ -46,7 +48,7 @@ export interface ProjectFiles {
   /** Lines matching an extended regular expression, as "path:line: content". */
   search(root: string, pattern: string, limit: number): string[];
   /** Replaces `oldText`, or creates the file when it is empty. Only within `allowed`. */
-  edit(root: string, path: string, oldText: string, newText: string, allowed: string[]): string;
+  edit(root: string, path: string, oldText: string, newText: string, allowed: string[] | undefined): string;
 }
 
 /** The machine Weldon runs on. */

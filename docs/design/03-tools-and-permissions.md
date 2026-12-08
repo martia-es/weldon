@@ -21,6 +21,7 @@ A session has at most one active task. The harness checks every tool call agains
 - A blocked call returns the reason to the model.
 - `ask_question` and `answer_question` are available in `definition`. An answer is rejected until the user has replied after the question; this does not prove the reply answered it.
 - When a task lists `Files`, `edit_file` rejects other paths and `git_commit` rejects a commit that includes them.
+- An `investigation` that lists no files cannot change any: `edit_file` and `git_commit` reject them and `bash` runs with the project read-only.
 
 ## Protecting state from `bash`
 
