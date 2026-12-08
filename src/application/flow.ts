@@ -1,16 +1,23 @@
 // Offers the next decision as soon as a task is ready for it, and carries it out.
 // The decisions are the human's: nothing here is reachable by the model.
-import type { Option } from "../ui/prompt.ts";
-import { wrap } from "../ui/render.ts";
-import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Task } from "../../../core/task/task.ts";
-import { approveDefinition, transition } from "../../../core/workflow/transitions.ts";
-import { acceptResult, rejectResult, taskDiff, type CheckResult } from "../../../application/verify.ts";
-import { activeTask, type Workspace } from "../../../core/workspace.ts";
-import type { Methodology } from "../../../core/workflow/methodology.ts";
-import type { Isolation } from "../../../core/ports.ts";
+import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Task } from "../core/task/task.ts";
+import { approveDefinition, transition } from "../core/workflow/transitions.ts";
+import { acceptResult, rejectResult, taskDiff, type CheckResult } from "./verify.ts";
+import { activeTask, type Workspace } from "../core/workspace.ts";
+import type { Methodology } from "../core/workflow/methodology.ts";
+import type { Isolation } from "../core/ports.ts";
 
+export interface Option<T> {
+  value: T;
+  label: string;
+  hint?: string;
+}
+
+/** Port: how the human is shown things and asked to decide. */
 export interface FlowUI {
   print(text: string): void;
+  /** Breaks long lines to fit where they are shown. */
+  wrap(text: string): string;
   /** Undefined when the user dismisses the menu. */
   choose<T>(question: string, options: Option<T>[]): Promise<T | undefined>;
   input(question: string): Promise<string | undefined>;
@@ -32,13 +39,13 @@ export function readyToApprove(task: Task, methodology: Methodology): boolean {
   return openQuestions(task.body).length === 0 && approveDefinition(task, "preview", { methodology }).result.ok;
 }
 
-function definition(task: Task): string {
+function definition(task: Task, wrap: FlowUI["wrap"]): string {
   const parts = [...sections(task.body)].filter(([title, content]) => content && title !== "History");
   return parts.map(([title, content]) => `\n${title}\n${wrap(content)}`).join("\n");
 }
 
 /** What the user needs to decide; the rest is one menu option away. */
-function summary(task: Task): string {
+function summary(task: Task, wrap: FlowUI["wrap"]): string {
   const list = (items: string[]) => wrap(items.map((item) => `• ${item}`).join("\n"));
   const assumed = assumptions(task.body);
   return [
@@ -92,7 +99,7 @@ async function decide(deps: FlowDeps): Promise<boolean> {
   if (status === "definition") {
     if (openQuestions(task.body).length > 0) return answerQuestions(deps, id);
     if (!readyToApprove(task, workspace.methodology)) return false;
-    ui.print(summary(task));
+    ui.print(summary(task, ui.wrap));
     let choice: string | undefined;
     do {
       choice = await ui.choose("The definition is ready. What now?", [
@@ -100,7 +107,7 @@ async function decide(deps: FlowDeps): Promise<boolean> {
         { value: "change", label: "Change something", hint: "keep talking" },
         { value: "full", label: "Show the full definition" },
       ]);
-      if (choice === "full") ui.print(definition(task));
+      if (choice === "full") ui.print(definition(task, ui.wrap));
     } while (choice === "full");
     if (choice !== "build") return false;
     const { result } = approveDefinition(task, by, { methodology: workspace.methodology });

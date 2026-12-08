@@ -1,11 +1,9 @@
 // Questions for the setup and init wizards. An interface, so tests can script the answers.
 import * as clack from "@clack/prompts";
 
-export interface Option<T> {
-  value: T;
-  label: string;
-  hint?: string;
-}
+import type { Option } from "../../../application/flow.ts";
+
+export type { Option };
 
 export interface Prompter {
   say(text: string): void;

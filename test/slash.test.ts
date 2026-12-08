@@ -18,6 +18,7 @@ function setup(answers: string[] = []) {
   const noted: unknown[] = [];
   const menus: Menus = {
     print: (text) => printed.push(text),
+    wrap: (text) => text,
     choose: async <T>() => answers.shift() as T | undefined,
     input: async () => answers.shift(),
     search: async () => answers.shift(),

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { advance } from "../src/interfaces/cli/flows/flow.ts";
+import { advance } from "../src/application/flow.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { localMachine } from "../src/adapters/local.ts";
@@ -34,6 +34,7 @@ function setup(...answers: string[]) {
     by: "me",
     ui: {
       print() {},
+      wrap: (text: string) => text,
       choose: async <T>(question: string) => (asked.push(question), answers.shift() as T | undefined),
       input: async () => answers.shift(),
     },

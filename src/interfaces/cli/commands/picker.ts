@@ -1,7 +1,7 @@
 // The menu that opens with "/".
 import { isClosed, type Task } from "../../../core/task/task.ts";
 import { activeTask, type Workspace } from "../../../core/workspace.ts";
-import { commands } from "../flows/guide.ts";
+import { commands } from "../guide.ts";
 import type { Menus } from "../ui/terminal.ts";
 
 /** Commands that need a reason, and how to ask for it. */

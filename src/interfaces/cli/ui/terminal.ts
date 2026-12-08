@@ -1,8 +1,9 @@
 // Owns the keyboard: the line reader, the menus and Ctrl+C.
 import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
-import type { FlowUI } from "../flows/flow.ts";
+import type { FlowUI } from "../../../application/flow.ts";
 import type { Option } from "./prompt.ts";
+import { wrap } from "./render.ts";
 
 export interface Menus extends FlowUI {
   /** Like `choose`, filtering as the user types. */
@@ -52,6 +53,7 @@ export function openTerminal(): Terminal {
       return reader;
     },
     print: (text) => console.log(text),
+    wrap: (text) => wrap(text),
     // Without a terminal there is nobody to choose.
     choose: async <T>(message: string, options: Option<T>[]) =>
       process.stdin.isTTY

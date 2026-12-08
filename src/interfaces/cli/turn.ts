@@ -1,9 +1,9 @@
 // One exchange with the agent, as shown in the terminal.
-import { runTurn, type RunOptions } from "../../../agent/loop.ts";
-import { openQuestions } from "../../../core/task/task.ts";
-import { activeTask } from "../../../core/workspace.ts";
-import { reply } from "../ui/render.ts";
-import { readyToApprove } from "./flow.ts";
+import { runTurn, type RunOptions } from "../../agent/loop.ts";
+import { openQuestions } from "../../core/task/task.ts";
+import { activeTask } from "../../core/workspace.ts";
+import { reply } from "./ui/render.ts";
+import { readyToApprove } from "../../application/flow.ts";
 
 /** `log` collects the intermediate steps, to expand them later. */
 export async function showTurn(message: string, options: Pick<RunOptions, "provider" | "workspace" | "session" | "signal">, log: string[]): Promise<void> {

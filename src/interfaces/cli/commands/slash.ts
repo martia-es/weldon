@@ -1,10 +1,10 @@
-// What each "/" command does. A new command is a new entry here, plus its line in `flows/guide.ts`.
+// What each "/" command does. A new command is a new entry here, plus its line in `guide.ts`.
 import { notice, type Session } from "../../../agent/session.ts";
 import { serializeTask, type Task } from "../../../core/task/task.ts";
 import { block, cancel, reopen, unblock } from "../../../core/workflow/lifecycle.ts";
 import { activate, activeTask } from "../../../core/workspace.ts";
-import { advance, reject, type FlowDeps } from "../flows/flow.ts";
-import { HELP } from "../flows/guide.ts";
+import { advance, reject, type FlowDeps } from "../../../application/flow.ts";
+import { HELP } from "../guide.ts";
 
 export interface CommandContext {
   flow: FlowDeps;

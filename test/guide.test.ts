@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { nextStep } from "../src/interfaces/cli/flows/guide.ts";
+import { nextStep } from "../src/interfaces/cli/guide.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { replaceSection } from "../src/core/task/task.ts";

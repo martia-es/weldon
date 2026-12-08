@@ -1,8 +1,8 @@
 // Tells the user what is expected from them. Plain text: the model never sees it.
-import type { Methodology } from "../../../core/workflow/methodology.ts";
-import { openQuestions, type Task } from "../../../core/task/task.ts";
-import { approveDefinition } from "../../../core/workflow/transitions.ts";
-import { readyToApprove } from "./flow.ts";
+import type { Methodology } from "../../core/workflow/methodology.ts";
+import { openQuestions, type Task } from "../../core/task/task.ts";
+import { approveDefinition } from "../../core/workflow/transitions.ts";
+import { readyToApprove } from "../../application/flow.ts";
 
 export const HELP = `
 How Weldon works: you describe a change, agree on what "done" means, and only then it writes code.
