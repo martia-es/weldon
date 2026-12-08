@@ -13,6 +13,8 @@ import { projectSetup } from "../../out/storage/project-setup.ts";
 import { userSettings } from "../../out/storage/user-settings.ts";
 import { FileTaskRegistry } from "../../out/storage/task-files.ts";
 import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
+import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
+import { observedRegistry } from "../../../application/telemetry.ts";
 import { Session } from "../../../application/agent/session.ts";
 import { revision, type Workspace } from "../../../application/workspace.ts";
 import type { FlowDeps } from "../../../application/flow.ts";
@@ -81,7 +83,14 @@ const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
 if (resume) workspace.baseline = resumedBaseline(workspace, session.left);
 // Back to the unfinished task this session was working on.
 if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
-const terminal = openTerminal();
+// Off unless the user's configuration turns it on.
+const memtrace = memtraceSettings();
+if (memtrace) {
+  workspace.telemetry = await memtraceTelemetry(memtrace, { sessionId, taskId: () => workspace.activeTaskId });
+  workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
+}
+const { telemetry } = workspace;
+const terminal = openTerminal(telemetry && (() => telemetry.close()));
 
 const delivery = workspace.methodology.delivery ?? "pr";
 // Without a commit there is nothing to branch from.

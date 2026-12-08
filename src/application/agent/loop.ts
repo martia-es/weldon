@@ -4,6 +4,7 @@ import type { AssistantMessage, Message, ModelProvider } from "../../ports/model
 import { systemPrompt } from "./prompt.ts";
 import { allowedTools, runTool } from "./tools/index.ts";
 import { activeTask, type Workspace } from "../workspace.ts";
+import { observedProvider } from "../telemetry.ts";
 import { pendingWork } from "../baseline.ts";
 
 export interface RunOptions {
@@ -20,6 +21,27 @@ export interface RunOptions {
 }
 
 export async function runTurn(input: string, options: RunOptions): Promise<void> {
+  const { telemetry } = options.workspace;
+  if (!telemetry) return converse(input, options);
+  const end = telemetry.start("turn", "turn", input);
+  const before = options.session.messages.length;
+  try {
+    await converse(input, { ...options, provider: observedProvider(options.provider, telemetry) });
+    end({ output: said(options.session.messages.slice(before)) });
+  } catch (error) {
+    end({ failed: true, output: String(error) });
+    throw error;
+  }
+}
+
+/** What the user read: the text of every reply. */
+function said(messages: Message[]): string {
+  return messages
+    .flatMap((message) => (message.role === "assistant" ? message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])) : []))
+    .join("\n\n");
+}
+
+async function converse(input: string, options: RunOptions): Promise<void> {
   const { provider, workspace, session, signal, maxSteps = 20 } = options;
   workspace.turn = (workspace.turn ?? 0) + 1;
   session.add({ role: "user", content: input, timestamp: Date.now() });
@@ -55,12 +77,14 @@ export async function runTurn(input: string, options: RunOptions): Promise<void>
       else if (reply.stopReason === "length") output = "Not executed: the response was truncated. Repeat the call.";
       else {
         options.onToolStart?.(call.name, call.arguments);
+        const end = workspace.telemetry?.start("tool", call.name, call.arguments);
         try {
           output = await runTool(workspace, call.name, call.arguments, signal);
           isError = false;
         } catch (error) {
           output = error instanceof Error ? error.message : String(error);
         }
+        end?.({ failed: isError, output });
       }
       options.onTool?.(call.name, output, isError);
       session.add({ role: "toolResult", toolCallId: call.id, toolName: call.name, content: [{ type: "text", text: output }], isError, timestamp: Date.now() });

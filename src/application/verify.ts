@@ -32,10 +32,12 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
 
   const results: CheckResult[] = [];
   for (const [check, command] of Object.entries(workspace.methodology.checks)) {
+    const end = workspace.telemetry?.start("check", `check ${check}`, command);
     const { code, output } = await workspace.runner.run({
       argv: ["/bin/bash", "-c", command], cwd: workspace.root, signal, timeoutMs: CHECK_TIMEOUT_MS, question: `Run without sandbox?\n${command}`, action: "check",
       allowNetwork: allowsNetwork(workspace.methodology),
     });
+    end?.({ failed: code !== 0, data: { "weldon.task.id": id, "weldon.check.exit_code": code }, output });
     results.push({ check, command, passed: code === 0, output });
     const current = workspace.registry.load(id);
     current.meta.verifications.push({ check, command, exit_code: code, revision: head, at: new Date().toISOString() });

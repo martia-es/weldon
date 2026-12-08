@@ -20,6 +20,7 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 - Project conventions read from `AGENTS.md`, or else `CLAUDE.md`.
 - Changing the model during a conversation with `/model`, and tokens and estimated cost in the status line.
 - Context compaction: when a conversation nears the model limit, older messages are summarized. The full transcript stays on disk.
+- Optional traces in MemTrace.
 - Verification that runs the project's checks, shows the diff and records your acceptance.
 - Evals (491 cases in Spanish and English) and a GEPA prompt optimizer.
 
@@ -107,7 +108,7 @@ Weldon uses two files in `~/.weldon/`:
 | File | Content |
 | --- | --- |
 | `.env` | API keys. Loaded on start; sandboxed commands cannot read it. |
-| `config.yaml` | Model and custom servers. No secrets. |
+| `config.yaml` | Model, custom servers and MemTrace. No secrets. |
 
 ```bash
 mkdir -p ~/.weldon && touch ~/.weldon/.env && chmod 600 ~/.weldon/.env
@@ -140,6 +141,24 @@ model: local/<model-id>
 providers:
   local: { base_url: "http://localhost:11434/v1" }
 ```
+
+### Traces in MemTrace (optional)
+
+Off by default. To send what Weldon does to [MemTrace](https://github.com/martia-es/memtrace), add this to `~/.weldon/config.yaml`:
+
+```yaml
+memtrace:
+  enabled: true
+  endpoint: http://localhost:8080/api/v1/ingest  # default
+  api_key_env: MEMTRACE_API_KEY                  # default
+  capture_content: false                         # default
+```
+
+and the API key of your MemTrace experiment to `~/.weldon/.env` as `MEMTRACE_API_KEY=...`. A project cannot turn this on or change where data goes.
+
+Each message you send is a trace with its model calls (tokens and estimated cost) and tools. Checks and task changes are reported too. Everything carries the session and task IDs, and the commit of the folder Weldon started in.
+
+Messages, code, tool arguments, outputs and error texts are sent only with `capture_content: true`. The MemTrace SDK masks secrets it recognizes, which can miss some.
 
 A methodology file replaces the default one, so keep all the gates:
 
@@ -188,6 +207,7 @@ Results are written to `evals/results/`, which is not versioned.
 | `src/application/agent/tools/` | Tools offered to the model, by task state. |
 | `src/adapters/out/storage/` | Tasks, sessions and methodology on disk. |
 | `src/adapters/out/model/` | Model access with pi-ai. |
+| `src/adapters/out/telemetry/` | Optional traces to MemTrace. |
 | `src/adapters/out/` | Git, sandbox and file access. |
 | `src/adapters/in/cli/main.ts` | Entry point: subcommands and wiring. |
 | `src/adapters/in/cli/repl.ts` | Line interface loop. |

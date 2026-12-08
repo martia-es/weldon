@@ -2,6 +2,7 @@ import type { Machine, Worktrees } from "../ports/machine.ts";
 import type { Methodology } from "../domain/workflow/methodology.ts";
 import type { TaskRegistry } from "../ports/task-registry.ts";
 import type { Task } from "../domain/task/task.ts";
+import type { Telemetry } from "../ports/telemetry.ts";
 
 /** The work being done and how it must be done. */
 export interface Project {
@@ -28,6 +29,7 @@ export interface Workspace extends Project, Machine, Conversation {
   /** Asks the human. */
   confirm?(question: string): Promise<boolean>;
   worktrees?: Worktrees;
+  telemetry?: Telemetry;
 }
 
 /** Commit the work is on. */

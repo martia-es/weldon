@@ -19,14 +19,16 @@ export interface Terminal extends Menus {
   close(): void;
 }
 
-function quit(): void {
-  // Erases the placeholder.
-  if (process.stdout.isTTY) process.stdout.write("\x1b[J\n");
-  process.exit(0);
-}
-
-export function openTerminal(): Terminal {
+/** `beforeExit` is awaited however the user leaves. */
+export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
   let running: AbortController | undefined;
+
+  function quit(): void {
+    // Erases the placeholder.
+    if (process.stdout.isTTY) process.stdout.write("\x1b[J\n");
+    if (beforeExit) void beforeExit().finally(() => process.exit(0));
+    else process.exit(0);
+  }
 
   function open(): Interface {
     const next = createInterface({ input: process.stdin, output: process.stdout });

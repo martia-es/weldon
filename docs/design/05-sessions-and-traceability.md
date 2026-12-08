@@ -36,6 +36,10 @@ Checks require no uncommitted changes outside `.weldon/`. A new commit makes ear
 
 `commit → Weldon-Task trailer → task → requirements`.
 
+## Telemetry
+
+Optional export of traces to MemTrace, through the `Telemetry` port. Off unless the user's own configuration enables it; content is excluded unless allowed there too. It is for observing the harness: task files and Git remain the record.
+
 ## Limits
 
 - If a transcript is missing, the link remains and is reported as unavailable.
