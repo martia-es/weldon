@@ -77,6 +77,18 @@ test("the menu offers what makes sense now, and the help lists every command", a
   }
 });
 
+test("/board says so when there are no tasks, and lists them otherwise", async () => {
+  const { workspace, printed, context } = setup();
+  await runCommand("/board", context());
+  assert.deepEqual(printed, ["No tasks yet"]);
+  const { id } = workspace.registry.create("Login").meta;
+  printed.length = 0;
+  await runCommand("/board", context());
+  assert.equal(printed.length, 1);
+  assert.match(printed[0], new RegExp(`^${id}  `));
+  assert.ok(!printed.join("\n").includes("No tasks yet"));
+});
+
 test("the model is changed by name or from a list", async () => {
   const { model, context } = setup(["a/one"]);
   await runCommand("/model b/two", context());
