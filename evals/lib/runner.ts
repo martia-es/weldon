@@ -7,7 +7,8 @@ import { approvalNotice, Session } from "../../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../../src/core/workflow/methodology.ts";
 import type { ModelProvider } from "../../src/agent/provider.ts";
 import { FileTaskRegistry } from "../../src/adapters/storage/task-files.ts";
-import { hasSandbox, run, sandboxCommand } from "../../src/execution/sandbox.ts";
+import { localMachine } from "../../src/adapters/local.ts";
+import { hasSandbox, run, sandboxCommand } from "../../src/adapters/sandbox/sandbox.ts";
 import { assumptions, sections, type Task } from "../../src/core/task/task.ts";
 import type { Workspace } from "../../src/core/workspace.ts";
 import { approveDefinition } from "../../src/core/workflow/transitions.ts";
@@ -158,7 +159,7 @@ export async function runCase(
   const original = (path: string) => `${path === `src/index.${language}` ? item.code : item.files?.[path]}\n`;
   const registry = new FileTaskRegistry(root);
   const context = { methodology: DEFAULT_METHODOLOGY };
-  const workspace: Workspace = { root, registry, ...context, sessionId: "eval", baseline: new Set(), revision: () => undefined };
+  const workspace: Workspace = { ...localMachine(), root, registry, ...context, sessionId: "eval", baseline: new Set(), revision: () => undefined };
   const session = new Session();
   const say = (input: string) => runTurn(input, { provider, workspace, session, instructions, signal: AbortSignal.timeout(90_000) });
   const task = () => (workspace.activeTaskId ? registry.load(workspace.activeTaskId) : undefined);

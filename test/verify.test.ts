@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { hasSandbox } from "../src/execution/sandbox.ts";
+import { localMachine } from "../src/adapters/local.ts";
+import { hasSandbox } from "../src/adapters/sandbox/sandbox.ts";
 import { replaceSection } from "../src/core/task/task.ts";
-import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/execution/verify.ts";
+import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/verify.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
 function setup(command: string) {
@@ -29,6 +30,7 @@ function setup(command: string) {
   task.body = replaceSection(task.body, "Acceptance criteria", "- [ ] Says hello.");
   registry.save(task);
   const workspace: Workspace = {
+    ...localMachine(),
     root, registry, sessionId: "s1", baseline: new Set(),
     methodology: { ...DEFAULT_METHODOLOGY, checks: { test: command } },
     revision: () => git("rev-parse", "HEAD"),

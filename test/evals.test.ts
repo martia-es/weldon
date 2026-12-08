@@ -7,7 +7,7 @@ import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-work
 import { CASES } from "../evals/dataset/cases.ts";
 import { check, createProject, judgeDoubt, runCase, score, testsCatch } from "../evals/lib/runner.ts";
 import { piProvider } from "../src/agent/provider.ts";
-import { hasSandbox } from "../src/execution/sandbox.ts";
+import { hasSandbox } from "../src/adapters/sandbox/sandbox.ts";
 
 test("the dataset covers the matrix without leaking versions between splits", () => {
   assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

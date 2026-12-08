@@ -1,4 +1,6 @@
-import { bash, editFile, gitCommit } from "../../execution/code-tools.ts";
+import { editFile } from "../../adapters/files/edit-file.ts";
+import { gitCommit } from "../../application/commit.ts";
+import { bash } from "../../application/shell.ts";
 import { allowedFiles } from "../../core/task/task.ts";
 import { spec, string, text, type Tool } from "./tool.ts";
 

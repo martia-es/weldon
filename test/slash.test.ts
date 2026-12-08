@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 import { pickCommand } from "../src/interfaces/cli/commands/picker.ts";
@@ -12,7 +13,7 @@ import type { Menus } from "../src/interfaces/cli/ui/terminal.ts";
 
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), revision: () => undefined };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), revision: () => undefined };
   const printed: string[] = [];
   const noted: unknown[] = [];
   const menus: Menus = {

@@ -2,10 +2,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { dirtyFiles } from "./code-tools.ts";
-import { hasSandbox, run, sandboxCommand } from "./sandbox.ts";
-import { isClosed, type Task } from "../core/task/task.ts";
-import { activeTask, type Workspace } from "../core/workspace.ts";
+import type { Isolation } from "../../core/ports.ts";
+import { isClosed, type Task } from "../../core/task/task.ts";
+import { activeTask, type Workspace } from "../../core/workspace.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
 
@@ -30,16 +29,6 @@ function branchName(task: Task): string {
   // A reopened task that was delivered needs a branch of its own.
   const again = task.meta.reopened ? `-r${task.meta.reopened.times}` : "";
   return `weldon/${task.meta.id}-${slug.slice(0, 40).replace(/-$/, "")}${again}`;
-}
-
-export interface Isolation {
-  /** Points the workspace at the worktree of the active task, or back at the project. */
-  sync(): void;
-  /** Creates the worktree of a task that is about to be built. */
-  isolate(id: string, signal?: AbortSignal): Promise<string>;
-  deliveryLabel: string;
-  /** Publishes the branch and removes the worktree. Returns what happened. */
-  deliver(id: string): string;
 }
 
 export function isolation(workspace: Workspace, main: string, mode: "pr" | "local"): Isolation {
@@ -81,7 +70,7 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
       workspace.baseline = projectBaseline;
     }
     if (!existsSync(tree)) return "";
-    const pending = dirtyFiles(tree).filter((file) => !ignored?.has(file));
+    const pending = workspace.repository.dirtyFiles(tree).filter((file) => !ignored?.has(file));
     if (pending.length) return `\nKept ${tree}: it has uncommitted changes (${pending.join(", ")}).`;
     git(main, "worktree", "remove", "--force", tree);
     return "\nRemoved the worktree.";
@@ -104,13 +93,12 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
       sync();
       const { setup } = workspace.methodology;
       if (fresh && setup) {
-        let argv = ["/bin/bash", "-c", setup];
-        if (hasSandbox()) argv = sandboxCommand(folder, argv);
-        else if (!(await workspace.confirm?.(`Run without sandbox?\n${setup}`))) throw new Error("The user did not allow the setup");
-        const { code, output } = await run(argv, folder, signal, 600_000);
+        const { code, output } = await workspace.runner.run({
+          argv: ["/bin/bash", "-c", setup], cwd: folder, signal, timeoutMs: 600_000, question: `Run without sandbox?\n${setup}`, action: "setup",
+        });
         if (code !== 0) throw new Error(`Setup "${setup}" failed in ${folder}\n${output.slice(-2000)}`);
         // What the setup leaves behind is not the task's work.
-        baselines.set(folder, new Set(dirtyFiles(folder)));
+        baselines.set(folder, new Set(workspace.repository.dirtyFiles(folder)));
         sync();
       }
       return `Working on branch ${task.meta.branch} in ${folder}`;

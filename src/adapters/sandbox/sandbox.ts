@@ -2,6 +2,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { RunResult } from "../../core/ports.ts";
 
 export const hasSandbox = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
 
@@ -52,11 +53,6 @@ export function sandboxCommand(root: string, argv: string[], options?: Parameter
 export function commandEnv(env = process.env): NodeJS.ProcessEnv {
   // NODE_TEST_CONTEXT would make a nested `node --test` exit 0 even when tests fail.
   return Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^NODE_TEST_CONTEXT$/i.test(name)));
-}
-
-export interface RunResult {
-  code: number;
-  output: string;
 }
 
 export function run(argv: string[], cwd: string, signal?: AbortSignal, timeoutMs = 120_000): Promise<RunResult> {

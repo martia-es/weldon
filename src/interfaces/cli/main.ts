@@ -5,16 +5,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isolation } from "../../adapters/git/worktree.ts";
+import { localMachine } from "../../adapters/local.ts";
 import { loadMethodology } from "../../adapters/storage/methodology-file.ts";
 import { listSessions, sessionFile } from "../../adapters/storage/session-files.ts";
 import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
 import { loadProvider } from "../../agent/provider.ts";
 import { Session } from "../../agent/session.ts";
 import type { Workspace } from "../../core/workspace.ts";
-import { dirtyFiles } from "../../execution/code-tools.ts";
-import { headRevision } from "../../execution/git.ts";
-import { runChecks } from "../../execution/verify.ts";
-import { isolation } from "../../execution/worktree.ts";
+import { runChecks } from "../../application/verify.ts";
 import { runInit } from "./commands/init.ts";
 import { chooseSession } from "./commands/resume.ts";
 import { runSetup } from "./commands/setup.ts";
@@ -62,15 +61,18 @@ if (subcommand) process.exit(["setup", "init", "help", "--help", "-h"].includes(
 const { provider, name } = loadProvider();
 const sessions = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
 const sessionId = resume ? await chooseSession(listSessions(sessions), process.argv[3]) : randomUUID().slice(0, 8);
+const confirm = (question: string) => terminal.confirm(question);
+const machine = localMachine(confirm);
 const workspace: Workspace = {
+  ...machine,
   root,
   registry: new FileTaskRegistry(root),
   methodology: loadMethodology(root),
   sessionId,
-  baseline: new Set(dirtyFiles(root)),
-  confirm: (question) => terminal.confirm(question),
+  baseline: new Set(machine.repository.dirtyFiles(root)),
+  confirm,
   // `workspace.root` moves to the task's worktree.
-  revision: () => headRevision(workspace.root),
+  revision: () => workspace.repository.head(workspace.root),
 };
 const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
 // Back to the unfinished task this session was working on.

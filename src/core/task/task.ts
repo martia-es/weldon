@@ -176,3 +176,7 @@ export function addHistory(body: string, entry: string): string {
   lines.splice(end, 0, `- ${entry}`);
   return `${lines.join("\n")}\n`;
 }
+
+export function outOfScope(files: string[], allowed: string[]): string {
+  return `Not in the approved files: ${files.join(", ")}. Approved: ${allowed.join(", ")}. To change them, return the task to definition.`;
+}

@@ -1,0 +1,44 @@
+import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import type { CommandRunner, Repository } from "../../core/ports.ts";
+
+const git = (root: string, ...args: string[]) =>
+  execFileSync("git", ["--literal-pathspecs", ...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"] }).toString();
+
+export function gitRepository(runner: CommandRunner): Repository {
+  return {
+    top: (root) => git(root, "rev-parse", "--show-toplevel").trim(),
+    head(root) {
+      try {
+        return git(root, "rev-parse", "HEAD").trim();
+      } catch {
+        return undefined;
+      }
+    },
+    dirtyFiles(root) {
+      try {
+        return git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+          .split("\0")
+          .filter(Boolean)
+          .map((entry) => entry.slice(3));
+      } catch {
+        return [];
+      }
+    },
+    pathFrom: (root, top, file) => relative(realpathSync(root), resolve(top, file)),
+    commit(top, files, message, signal) {
+      git(top, "add", "-A", "--", ...files);
+      // Repository hooks can run project code, so the commit is sandboxed too.
+      return runner.run({
+        argv: ["git", "--literal-pathspecs", "commit", "-m", message, "--", ...files],
+        cwd: top,
+        signal,
+        allowGit: true,
+        question: `Commit ${files.join(", ")}? Repository hooks will run without sandbox.`,
+        action: "commit",
+      });
+    },
+    show: (root, hash) => git(root, "show", "--stat", "--patch", "--format=commit %h %s", hash),
+  };
+}

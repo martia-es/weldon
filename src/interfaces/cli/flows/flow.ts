@@ -4,10 +4,10 @@ import type { Option } from "../ui/prompt.ts";
 import { wrap } from "../ui/render.ts";
 import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Task } from "../../../core/task/task.ts";
 import { approveDefinition, transition } from "../../../core/workflow/transitions.ts";
-import { acceptResult, rejectResult, taskDiff, type CheckResult } from "../../../execution/verify.ts";
+import { acceptResult, rejectResult, taskDiff, type CheckResult } from "../../../application/verify.ts";
 import { activeTask, type Workspace } from "../../../core/workspace.ts";
 import type { Methodology } from "../../../core/workflow/methodology.ts";
-import type { Isolation } from "../../../execution/worktree.ts";
+import type { Isolation } from "../../../core/ports.ts";
 
 export interface FlowUI {
   print(text: string): void;

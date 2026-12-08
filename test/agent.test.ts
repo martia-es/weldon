@@ -10,12 +10,13 @@ import { Session } from "../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { piProvider } from "../src/agent/provider.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
 import { runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);

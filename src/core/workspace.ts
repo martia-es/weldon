@@ -1,3 +1,4 @@
+import type { CommandRunner, Repository } from "./ports.ts";
 import type { Methodology } from "./workflow/methodology.ts";
 import type { TaskRegistry } from "./task/registry.ts";
 import type { Task } from "./task/task.ts";
@@ -6,12 +7,14 @@ export interface Workspace {
   root: string;
   registry: TaskRegistry;
   methodology: Methodology;
+  runner: CommandRunner;
+  repository: Repository;
   sessionId: string;
   activeTaskId?: string;
   revision(): string | undefined;
   /** Files already modified when the session started; they are never committed. */
   baseline: Set<string>;
-  /** Asks the human. Only used where no OS sandbox is available. */
+  /** Asks the human. */
   confirm?(question: string): Promise<boolean>;
   /** Tasks are built in their own worktree, so only the harness may start them. */
   isolated?: boolean;

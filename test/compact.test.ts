@@ -11,11 +11,12 @@ import { Session } from "../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { piProvider } from "../src/agent/provider.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
 import { runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
 function workspaceAt(root: string): Workspace {
-  return { root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
+  return { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
 }
 
 test("a long conversation is summarized for the model and kept whole on disk", async () => {

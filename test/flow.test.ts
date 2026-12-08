@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { advance } from "../src/interfaces/cli/flows/flow.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
 import { openQuestions, replaceSection } from "../src/core/task/task.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
@@ -18,7 +19,7 @@ function setup(...answers: string[]) {
   git("add", "-A");
   git("commit", "-qm", "start");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(), revision: () => git("rev-parse", "HEAD") };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(), revision: () => git("rev-parse", "HEAD") };
   const task = registry.create("Greet");
   task.meta.status = "definition";
   for (const [title, content] of [["Problem", "p"], ["Expected outcome", "o"], ["Scope", "s"], ["Acceptance criteria", "- [ ] greets"], ["Files", "- app.txt"], ["Verification plan", "v"]] as const) {

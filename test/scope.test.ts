@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
 import { runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 import { assumptions } from "../src/core/task/task.ts";
@@ -15,7 +16,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set(), turn: 1 };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set(), turn: 1 };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const approveNow = () => approve(registry.load("T-0001"), "definition", "human", { methodology: DEFAULT_METHODOLOGY });
   return { root, registry, workspace, call, approveNow };

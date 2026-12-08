@@ -4,10 +4,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { dirtyFiles } from "../src/execution/code-tools.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { hasSandbox, sandboxCommand } from "../src/execution/sandbox.ts";
+import { localMachine } from "../src/adapters/local.ts";
+import { hasSandbox, sandboxCommand } from "../src/adapters/sandbox/sandbox.ts";
 import { allowedTools, runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
@@ -24,8 +24,9 @@ function setup() {
   task.meta.status = "in_progress";
   registry.save(task);
   const workspace: Workspace = {
+    ...localMachine(),
     root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", activeTaskId: task.meta.id,
-    revision: () => undefined, baseline: new Set(dirtyFiles(root)),
+    revision: () => undefined, baseline: new Set(localMachine().repository.dirtyFiles(root)),
   };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const edit = (path: string, new_text: string, old_text = "") => call("edit_file", { path, old_text, new_text });
