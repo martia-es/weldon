@@ -16,6 +16,7 @@ Record answers in the task. Never invent other decisions for the user. When you 
 Only the user can approve. Once the definition is complete, Weldon shows them an approval menu: do not ask them to type commands.
 Messages starting with "[Weldon]" come from the harness, not the user: follow them and keep writing in the user's language.
 Code can only change while the task is in_progress.
+If a task cannot advance, for example because another one must be done first, block it with block_task, create the missing task and tell the user. Unblock it only once that is resolved. Cancel or reopen a task only when the work calls for it, and say why.
 While implementing, stay within the approved scope; if it must change, or something is ambiguous, return the task to definition and ask.
 Run the project tests, commit with git_commit, then request verify.`;
 

@@ -69,6 +69,15 @@ test("uncommitted work keeps the worktree", async () => {
   assert.match(trees.deliver(id), /Kept/);
 });
 
+test("cancelling removes a clean worktree and keeps the branch", async () => {
+  const { root, git, workspace, id } = setup();
+  await isolation(workspace, root, "local").isolate(id);
+  const folder = workspace.root;
+  await runTool({ ...workspace, confirm: async () => true, root: folder }, "cancel_task", { id, reason: "x" });
+  assert.ok(!existsSync(folder));
+  assert.match(git(root, "branch"), /weldon\/T-0001/);
+});
+
 test("the agent commits in the worktree under the sandbox, not in the project", async () => {
   const { root, git, registry, workspace, id } = setup();
   await isolation(workspace, root, "local").isolate(id);

@@ -43,7 +43,9 @@ Write acceptance criteria that can be observed and tested.
 - A definition with open questions cannot be approved. This rule is not configurable.
 - The agent assumes an answer only when the code or data already shows it, or it keeps the current behavior, and writes "Assumed: ..." in Decisions; `/approve` lists these. It asks about unstated values, formats, missing fields and vague words.
 - Checks run when the human types `/approve` on a task in `verify`. Accepting there confirms every acceptance criterion; `/reject <reason>` returns the task to `in_progress`.
-- A blocked task cannot move.
+- A blocked task cannot move. The user and the agent can block and unblock it.
+- Any open task can be cancelled; it leaves the board and is archived with its reason. The agent needs the user's confirmation. A clean worktree is removed; the branch stays.
+- The user and the agent can reopen a done or cancelled task. It returns to `definition` and loses its approvals. A delivered task also needs new commits, on a new branch started from the current one.
 - A rejected transition returns every unmet condition.
 - Only the human can grant an approval; the model has no tool for it.
 - A project methodology replaces the user one (`~/.weldon/methodology.md`); no merging.

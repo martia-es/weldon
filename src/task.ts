@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { parse, stringify } from "yaml";
 import { splitFrontmatter } from "./frontmatter.ts";
 
-export const STATUSES = ["backlog", "definition", "todo", "in_progress", "verify", "done"] as const;
+export const STATUSES = ["backlog", "definition", "todo", "in_progress", "verify", "done", "cancelled"] as const;
 export type Status = (typeof STATUSES)[number];
 export const TASK_TYPES = ["feature", "fix", "maintenance", "investigation"] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
@@ -46,7 +46,12 @@ export interface TaskMeta {
   branch?: string;
   base?: string;
   pr?: string;
+  /** Set when a closed task is reopened. `commits` is how many were already delivered. */
+  reopened?: { times: number; commits: number };
 }
+
+/** Closed tasks leave the board and live in the archive. */
+export const isClosed = (status: Status) => status === "done" || status === "cancelled";
 
 export interface Task {
   meta: TaskMeta;

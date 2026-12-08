@@ -48,14 +48,16 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
 
 /** The diff of the commits linked to the task, for the human to review. */
 export function taskDiff(workspace: Workspace, task: Task, maxLines = 300): string {
-  if (task.meta.commits.length === 0) return "No commits are linked to this task.";
-  const lines = task.meta.commits.flatMap((hash) =>
+  // What was delivered before a reopening has already been reviewed.
+  const commits = task.meta.commits.slice(task.meta.reopened?.commits ?? 0);
+  if (commits.length === 0) return "No commits are linked to this task.";
+  const lines = commits.flatMap((hash) =>
     execFileSync("git", ["show", "--stat", "--patch", "--format=commit %h %s", hash], { cwd: workspace.root })
       .toString()
       .split("\n"),
   );
   if (lines.length <= maxLines) return lines.join("\n");
-  return `${lines.slice(0, maxLines).join("\n")}\n… ${lines.length - maxLines} more lines: git show ${task.meta.commits.join(" ")}`;
+  return `${lines.slice(0, maxLines).join("\n")}\n… ${lines.length - maxLines} more lines: git show ${commits.join(" ")}`;
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { Condition, Methodology } from "./methodology.ts";
-import { addHistory, allowedFiles, criteria, definitionHash, openQuestions, sections, type Approval, type Status, type Task } from "./task.ts";
+import { addHistory, allowedFiles, criteria, definitionHash, isClosed, openQuestions, replaceSection, sections, type Approval, type Status, type Task } from "./task.ts";
 
 const ALLOWED: Record<Status, Status[]> = {
   backlog: ["definition"],
@@ -8,6 +8,7 @@ const ALLOWED: Record<Status, Status[]> = {
   in_progress: ["verify", "definition"],
   verify: ["done", "in_progress"],
   done: [],
+  cancelled: [],
 };
 
 export interface Context {
@@ -42,7 +43,7 @@ function unmet(condition: Condition, task: Task, context: Context): string | und
     case "files":
       return allowedFiles(task.body).length > 0 ? undefined : 'Section "Files" lists no files';
     case "commits":
-      return task.meta.commits.length > 0 ? undefined : "No commit is linked";
+      return task.meta.commits.length > (task.meta.reopened?.commits ?? 0) ? undefined : "No commit is linked";
     case "criteria_checked": {
       const all = criteria(task.body);
       return all.length > 0 && all.every((c) => c.checked) ? undefined : "Not every acceptance criterion is checked";
@@ -109,8 +110,45 @@ export function approveDefinition(task: Task, by: string, context: Context): { a
   return { approved, result: transition(approved, "todo", context) };
 }
 
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
 export function setBlocked(task: Task, blocked: Task["meta"]["blocked"], now = new Date()): Task {
-  if (blocked && ["backlog", "done"].includes(task.meta.status)) throw new Error(`Cannot block a ${task.meta.status} task`);
-  const entry = `${now.toISOString().slice(0, 10)} ${blocked ? `blocked: ${blocked.reason}` : "unblocked"}`;
+  const { status } = task.meta;
+  if (blocked && (status === "backlog" || isClosed(status))) throw new Error(`Cannot block a ${status} task`);
+  if (!blocked && !task.meta.blocked) throw new Error("The task is not blocked");
+  const entry = `${now.toISOString().slice(0, 10)} ${blocked ? `blocked: ${oneLine(blocked.reason)} (until: ${oneLine(blocked.unblock_when)})` : "unblocked"}`;
   return { meta: { ...task.meta, blocked }, body: addHistory(task.body, entry) };
+}
+
+export function cancelTask(task: Task, reason: string, now = new Date()): Task {
+  const { status } = task.meta;
+  if (isClosed(status)) throw new Error(`Cannot cancel a ${status} task`);
+  const entry = `${now.toISOString().slice(0, 10)} ${status} → cancelled: ${oneLine(reason)}`;
+  return { meta: { ...task.meta, status: "cancelled", blocked: null }, body: addHistory(task.body, entry) };
+}
+
+/** Back to definition: the approval, the criteria and, if delivered, the commits no longer count. */
+export function reopenTask(task: Task, reason: string, now = new Date()): Task {
+  const { status, branch, pr } = task.meta;
+  if (!isClosed(status)) throw new Error(`Only done or cancelled tasks can be reopened, not ${status}`);
+  const delivered = status === "done";
+  const meta: Task["meta"] = {
+    ...task.meta,
+    status: "definition",
+    approvals: task.meta.approvals.map((a) => ({ ...a, invalidated: true })),
+    reopened: {
+      times: (task.meta.reopened?.times ?? 0) + 1,
+      commits: delivered ? task.meta.commits.length : (task.meta.reopened?.commits ?? 0),
+    },
+  };
+  // A delivered branch is finished; cancelled work continues where it was.
+  if (delivered) {
+    delete meta.branch;
+    delete meta.base;
+    delete meta.pr;
+  }
+  const previous = delivered && branch ? ` (delivered in ${pr ?? branch})` : "";
+  const criteriaText = sections(task.body).get("Acceptance criteria");
+  const body = criteriaText ? replaceSection(task.body, "Acceptance criteria", criteriaText.replace(/- \[[xX]\]/g, "- [ ]")) : task.body;
+  return { meta, body: addHistory(body, `${now.toISOString().slice(0, 10)} ${status} → definition, reopened: ${oneLine(reason)}${previous}`) };
 }

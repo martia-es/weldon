@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/methodology.ts";
 import { TaskRegistry } from "../src/registry.ts";
 import type { Status, Task } from "../src/task.ts";
-import { approve, setBlocked, transition, type Context } from "../src/transitions.ts";
+import { approve, cancelTask, reopenTask, setBlocked, transition, type Context } from "../src/transitions.ts";
 
 const context: Context = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
 
@@ -79,6 +79,28 @@ test("state survives reloading, done tasks are archived and ids are not reused",
   assert.equal(registry.list(true).length, 1);
   assert.equal(registry.load("T-0001").meta.title, "First");
   assert.equal(registry.create("Second").meta.id, "T-0002");
+});
+
+test("a cancelled task leaves the board and can be reopened", () => {
+  const registry = newRegistry();
+  registry.save(cancelTask(registry.create("Dropped"), "not needed"));
+  assert.equal(registry.list().length, 0);
+  registry.save(reopenTask(registry.load("T-0001"), "needed after all"));
+  assert.equal(registry.list()[0]!.meta.status, "definition");
+});
+
+test("reopening a delivered task needs a new approval and new commits", () => {
+  const done = move(ready(), "todo");
+  done.meta.status = "done";
+  done.meta.commits.push("abc");
+  done.meta.branch = "weldon/T-0001-recovery";
+  const task = reopenTask(done, "a bug");
+  assert.equal(task.meta.branch, undefined);
+  assert.ok(!transition(task, "todo", context).ok, "old approval");
+  const building = { ...task, meta: { ...task.meta, status: "in_progress" as const } };
+  assert.ok(!transition(building, "verify", context).ok, "old commit");
+  building.meta.commits.push("def");
+  assert.ok(transition(building, "verify", context).ok);
 });
 
 test("a misspelled condition is rejected", () => {
