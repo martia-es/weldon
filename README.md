@@ -179,9 +179,10 @@ Results are written to `evals/results/`, which is not versioned.
 | `src/core/task/` | Task format and storage. |
 | `src/core/workflow/` | Gates and state changes. |
 | `src/execution/` | Editing, commands, commits, worktrees and checks. |
-| `src/interfaces/cli/main.ts` | Line interface and subcommands. |
+| `src/interfaces/cli/main.ts` | Entry point: subcommands and wiring. |
+| `src/interfaces/cli/repl.ts` | Line interface loop. |
 | `src/interfaces/cli/flows/` | Approval and acceptance menus. |
-| `src/interfaces/cli/commands/` | Setup and init wizards. |
+| `src/interfaces/cli/commands/` | Setup and init wizards, and the `/` commands. |
 | `src/interfaces/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |
 | `test/` | Tests. |

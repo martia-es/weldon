@@ -1,0 +1,73 @@
+// Owns the keyboard: the line reader, the menus and Ctrl+C.
+import { createInterface, type Interface } from "node:readline/promises";
+import * as clack from "@clack/prompts";
+import type { FlowUI } from "../flows/flow.ts";
+import type { Option } from "./prompt.ts";
+
+export interface Menus extends FlowUI {
+  /** Like `choose`, filtering as the user types. */
+  search(question: string, options: Option<string>[]): Promise<string | undefined>;
+}
+
+export interface Terminal extends Menus {
+  /** Replaced after every menu, so do not keep a reference to it. */
+  readonly reader: Interface;
+  confirm(question: string): Promise<boolean>;
+  /** Runs `work` so that Ctrl+C stops it instead of exiting. */
+  cancellable<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
+  close(): void;
+}
+
+function quit(): void {
+  // Erases the placeholder.
+  if (process.stdout.isTTY) process.stdout.write("\x1b[J\n");
+  process.exit(0);
+}
+
+export function openTerminal(): Terminal {
+  let running: AbortController | undefined;
+
+  function open(): Interface {
+    const next = createInterface({ input: process.stdin, output: process.stdout });
+    next.on("SIGINT", () => (running ? running.abort() : next.close()));
+    next.on("close", quit);
+    return next;
+  }
+  let reader = open();
+
+  /** Menus need the keyboard to themselves, so the line reader is closed meanwhile. */
+  async function menu<T>(show: () => Promise<T | symbol>): Promise<T | undefined> {
+    reader.off("close", quit);
+    reader.close();
+    try {
+      const answer = await show();
+      return clack.isCancel(answer) ? undefined : (answer as T);
+    } finally {
+      reader = open();
+    }
+  }
+
+  return {
+    get reader() {
+      return reader;
+    },
+    print: (text) => console.log(text),
+    // Without a terminal there is nobody to choose.
+    choose: async <T>(message: string, options: Option<T>[]) =>
+      process.stdin.isTTY
+        ? menu<T>(() => clack.select<T>({ message, options: options as Parameters<typeof clack.select<T>>[0]["options"] }))
+        : undefined,
+    input: (message) => menu<string>(() => clack.text({ message })),
+    search: (message, options) => menu<string>(() => clack.autocomplete<string>({ message, options })),
+    confirm: async (question) => (await reader.question(`${question} [y/N] `)).trim().toLowerCase() === "y",
+    async cancellable(work) {
+      running = new AbortController();
+      try {
+        return await work(running.signal);
+      } finally {
+        running = undefined;
+      }
+    },
+    close: () => reader.close(),
+  };
+}
