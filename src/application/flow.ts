@@ -1,6 +1,6 @@
 // Offers the next decision as soon as a task is ready for it, and carries it out.
 // The decisions are the human's: nothing here is reachable by the model.
-import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Task } from "../core/task/task.ts";
+import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Status, type Task } from "../core/task/task.ts";
 import { approveDefinition, transition } from "../core/workflow/transitions.ts";
 import { acceptResult, rejectResult, taskDiff, type CheckResult } from "./verify.ts";
 import { activeTask, type Workspace } from "../core/workspace.ts";
@@ -88,58 +88,64 @@ async function answerQuestions({ workspace, ui, turn }: FlowDeps, id: string): P
   return turn(`[Weldon] The user answered, and the answers are recorded:\n${answers.join("\n")}\nComplete the definition.`);
 }
 
-/** Returns false when there is nothing to decide, or the user prefers to keep talking. */
-async function decide(deps: FlowDeps): Promise<boolean> {
-  const { workspace, ui, by, turn, trees } = deps;
-  trees?.sync();
-  const task = activeTask(workspace);
-  if (!task || task.meta.blocked) return false;
-  const { id, status } = task.meta;
+/** One decision of the human. True when the agent worked afterwards, so there may be another. */
+type Decision = (deps: FlowDeps, task: Task) => Promise<boolean>;
 
-  if (status === "definition") {
-    if (openQuestions(task.body).length > 0) return answerQuestions(deps, id);
-    if (!readyToApprove(task, workspace.methodology)) return false;
-    ui.print(summary(task, ui.wrap));
-    let choice: string | undefined;
-    do {
-      choice = await ui.choose("The definition is ready. What now?", [
-        { value: "build", label: "Approve and build", hint: "the agent starts writing code" },
-        { value: "change", label: "Change something", hint: "keep talking" },
-        { value: "full", label: "Show the full definition" },
-      ]);
-      if (choice === "full") ui.print(definition(task, ui.wrap));
-    } while (choice === "full");
-    if (choice !== "build") return false;
-    const { result } = approveDefinition(task, by, { methodology: workspace.methodology });
-    if (!result.ok) throw new Error(result.reasons.join("; "));
-    workspace.registry.save(result.task);
-    return build(deps, id);
-  }
-
-  if (status === "todo") {
-    const choice = await ui.choose(`${id} is approved. Build it now?`, [
-      { value: "build", label: "Build" },
-      { value: "later", label: "Not now" },
+async function approveOrChange(deps: FlowDeps, task: Task): Promise<boolean> {
+  const { workspace, ui, by } = deps;
+  const { id } = task.meta;
+  if (openQuestions(task.body).length > 0) return answerQuestions(deps, id);
+  if (!readyToApprove(task, workspace.methodology)) return false;
+  ui.print(summary(task, ui.wrap));
+  let choice: string | undefined;
+  do {
+    choice = await ui.choose("The definition is ready. What now?", [
+      { value: "build", label: "Approve and build", hint: "the agent starts writing code" },
+      { value: "change", label: "Change something", hint: "keep talking" },
+      { value: "full", label: "Show the full definition" },
     ]);
-    return choice === "build" && build(deps, id);
-  }
+    if (choice === "full") ui.print(definition(task, ui.wrap));
+  } while (choice === "full");
+  if (choice !== "build") return false;
+  const { result } = approveDefinition(task, by, { methodology: workspace.methodology });
+  if (!result.ok) throw new Error(result.reasons.join("; "));
+  workspace.registry.save(result.task);
+  return build(deps, id);
+}
 
-  if (status !== "verify") return false;
-  ui.print("\nRunning checks...");
-  const checks = await deps.checks(id);
-  for (const c of checks) ui.print(`${c.passed ? "✔" : "✘"} ${c.check}: ${c.command}`);
-  const failed = checks.filter((c) => !c.passed);
-  if (failed.length > 0) {
-    const report = failed.map((c) => `${c.check} failed:\n${c.output.slice(-2000)}`).join("\n");
-    ui.print(report);
-    const choice = await ui.choose("Checks failed. What now?", [
-      { value: "fix", label: "Ask the agent to fix it" },
-      { value: "later", label: "Decide later" },
-    ]);
-    if (choice !== "fix") return false;
-    rejectResult(workspace, id, `checks failed: ${failed.map((c) => c.check).join(", ")}`);
-    return turn(`[Weldon] ${id} is in_progress again.\n${report}\nFix it, commit and request verify.`);
-  }
+async function offerBuild(deps: FlowDeps, task: Task): Promise<boolean> {
+  const { id } = task.meta;
+  const choice = await deps.ui.choose(`${id} is approved. Build it now?`, [
+    { value: "build", label: "Build" },
+    { value: "later", label: "Not now" },
+  ]);
+  return choice === "build" && build(deps, id);
+}
+
+async function offerFix({ workspace, ui, turn }: FlowDeps, id: string, failed: CheckResult[]): Promise<boolean> {
+  const report = failed.map((c) => `${c.check} failed:\n${c.output.slice(-2000)}`).join("\n");
+  ui.print(report);
+  const choice = await ui.choose("Checks failed. What now?", [
+    { value: "fix", label: "Ask the agent to fix it" },
+    { value: "later", label: "Decide later" },
+  ]);
+  if (choice !== "fix") return false;
+  rejectResult(workspace, id, `checks failed: ${failed.map((c) => c.check).join(", ")}`);
+  return turn(`[Weldon] ${id} is in_progress again.\n${report}\nFix it, commit and request verify.`);
+}
+
+function accept({ workspace, ui, by, trees }: FlowDeps, id: string): void {
+  const result = acceptResult(workspace, id, by);
+  ui.print(result.ok ? `${id} is done.` : `Not done: ${result.reasons.join("; ")}`);
+  if (!result.ok) return;
+  const delivered = trees?.deliver(id);
+  if (delivered) ui.print(delivered);
+  // The session is free to work on another task.
+  workspace.activeTaskId = undefined;
+}
+
+async function acceptOrReject(deps: FlowDeps, id: string): Promise<boolean> {
+  const { workspace, ui, trees } = deps;
   if (Object.keys(workspace.methodology.checks).length === 0) {
     ui.print("Warning: no checks are configured, so nothing was executed. Add them with `weldon init`.");
   }
@@ -151,19 +157,30 @@ async function decide(deps: FlowDeps): Promise<boolean> {
     { value: "reject", label: "Reject", hint: "say what is wrong and the agent fixes it" },
     { value: "later", label: "Decide later" },
   ]);
-  if (choice === "accept") {
-    const result = acceptResult(workspace, id, by);
-    ui.print(result.ok ? `${id} is done.` : `Not done: ${result.reasons.join("; ")}`);
-    if (!result.ok) return false;
-    const delivered = trees?.deliver(id);
-    if (delivered) ui.print(delivered);
-    // The session is free to work on another task.
-    workspace.activeTaskId = undefined;
-    return false;
-  }
+  if (choice === "accept") accept(deps, id);
   if (choice !== "reject") return false;
   const reason = await ui.input("What is wrong?");
   return reason ? reject(deps, id, reason) : false;
+}
+
+async function review(deps: FlowDeps, task: Task): Promise<boolean> {
+  const { id } = task.meta;
+  deps.ui.print("\nRunning checks...");
+  const checks = await deps.checks(id);
+  for (const c of checks) deps.ui.print(`${c.passed ? "✔" : "✘"} ${c.check}: ${c.command}`);
+  const failed = checks.filter((c) => !c.passed);
+  return failed.length > 0 ? offerFix(deps, id, failed) : acceptOrReject(deps, id);
+}
+
+/** The states that wait for the human. */
+const DECISIONS: Partial<Record<Status, Decision>> = { definition: approveOrChange, todo: offerBuild, verify: review };
+
+/** Returns false when there is nothing to decide, or the user prefers to keep talking. */
+async function decide(deps: FlowDeps): Promise<boolean> {
+  deps.trees?.sync();
+  const task = activeTask(deps.workspace);
+  if (!task || task.meta.blocked) return false;
+  return (await DECISIONS[task.meta.status]?.(deps, task)) ?? false;
 }
 
 export async function reject({ workspace, turn }: FlowDeps, id: string, reason: string): Promise<boolean> {
