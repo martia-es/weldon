@@ -1,6 +1,6 @@
 // One Git worktree and branch per task, and its delivery once accepted. Run by the harness, never by the model.
-import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { Isolation } from "../../../ports/machine.ts";
 import { isClosed, type Task } from "../../../domain/task/task.ts";
 import { describePullRequest } from "../../../application/pull-request-description.ts";
@@ -14,6 +14,17 @@ function locate(main: string, id: string): { tree: string; folder: string } {
   const top = realpathSync(git(main, "rev-parse", "--show-toplevel"));
   const tree = join(dirname(top), `${basename(top)}.worktrees`, id);
   return { tree, folder: join(tree, relative(top, realpathSync(main))) };
+}
+
+/**
+ * Where the files left by the setup are listed. Git's own folder for the worktree: it outlives a restart, goes away
+ * with the worktree, never shows as a change and sandboxed commands cannot write it.
+ */
+const leftoversFile = (folder: string) => join(resolve(folder, git(folder, "rev-parse", "--git-dir")), "weldon-setup.json");
+
+function leftovers(folder: string): Set<string> {
+  const path = leftoversFile(folder);
+  return new Set<string>(existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : []);
 }
 
 function branchName(task: Task): string {
@@ -30,7 +41,6 @@ function secretValues(): string[] {
 
 export function isolation(workspace: Workspace, main: string, mode: "pr" | "local"): Isolation {
   const projectBaseline = workspace.baseline;
-  const baselines = new Map<string, Set<string>>();
 
   const attach = (task: Task) => {
     const { tree, folder } = locate(main, task.meta.id);
@@ -50,7 +60,7 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
     const wanted = task?.meta.branch && !isClosed(status!) && (status === "in_progress" || status === "verify" || existsSync(locate(main, task.meta.id).tree));
     if (wanted) {
       workspace.root = attach(task);
-      workspace.baseline = baselines.get(workspace.root) ?? new Set();
+      workspace.baseline = leftovers(workspace.root);
     } else {
       workspace.root = main;
       workspace.baseline = projectBaseline;
@@ -60,13 +70,13 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
   /** Removes the worktree unless it holds uncommitted work. The branch always stays. */
   const release = (id: string) => {
     const { tree, folder } = locate(main, id);
-    const ignored = baselines.get(folder);
     if (workspace.root === folder) {
       workspace.root = main;
       workspace.baseline = projectBaseline;
     }
     if (!existsSync(tree)) return "";
-    const pending = workspace.repository.dirtyFiles(tree).filter((file) => !ignored?.has(file));
+    const ignored = leftovers(folder);
+    const pending = workspace.repository.dirtyFiles(tree).filter((file) => !ignored.has(file));
     if (pending.length) return `\nKept ${tree}: it has uncommitted changes (${pending.join(", ")}).`;
     git(main, "worktree", "remove", "--force", tree);
     return "\nRemoved the worktree.";
@@ -83,7 +93,7 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
       throw new Error(`Setup "${command}" failed in ${folder}\n${output.slice(-2000)}${hint}`);
     }
     // What the setup leaves behind is not the task's work.
-    baselines.set(folder, new Set(workspace.repository.dirtyFiles(folder)));
+    writeFileSync(leftoversFile(folder), JSON.stringify(workspace.repository.dirtyFiles(folder)));
     sync();
   };
 

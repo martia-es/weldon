@@ -108,3 +108,18 @@ test("the setup may use the network until the task has commits, and the model's 
   await runTool(workspace, "bash", { command: "true", allowNetwork: true });
   assert.deepEqual(asked, [["setup", true], ["setup", false], ["command", false]]);
 });
+
+test("what the setup left behind is still not the task's work after a restart", async () => {
+  const { root, registry, workspace, id } = setup();
+  const restarted: Workspace = { ...workspace, baseline: new Set() };
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "echo x > generated.txt" };
+  await isolation(workspace, root, "local").isolate(id);
+  const task = registry.load(id);
+  task.meta.status = "in_progress";
+  registry.save(task);
+
+  const trees = isolation(restarted, root, "local");
+  trees.sync();
+  assert.deepEqual([...restarted.baseline], ["generated.txt"]);
+  assert.match(trees.deliver(id), /Removed/);
+});

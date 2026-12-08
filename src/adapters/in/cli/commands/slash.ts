@@ -154,7 +154,9 @@ const COMMANDS: Command[] = [
     featured: true,
     summary: "list tasks",
     run({ flow }) {
-      for (const { meta } of flow.workspace.registry.list()) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
+      const tasks = flow.workspace.registry.list();
+      if (tasks.length === 0) return flow.ui.print("No tasks yet");
+      for (const { meta } of tasks) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
     },
   },
   {
