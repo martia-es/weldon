@@ -10,7 +10,7 @@ import { localMachine } from "../../adapters/local.ts";
 import { loadMethodology } from "../../adapters/storage/methodology-file.ts";
 import { listSessions, sessionFile } from "../../adapters/storage/session-files.ts";
 import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
-import { loadProvider } from "../../agent/provider.ts";
+import { loadProvider } from "../../adapters/model/pi-ai.ts";
 import { Session } from "../../agent/session.ts";
 import type { Workspace } from "../../core/workspace.ts";
 import { runChecks } from "../../application/verify.ts";

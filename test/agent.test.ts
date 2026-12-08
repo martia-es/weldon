@@ -8,7 +8,7 @@ import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-work
 import { runTurn } from "../src/agent/loop.ts";
 import { Session } from "../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { piProvider } from "../src/agent/provider.ts";
+import { piProvider } from "../src/adapters/model/pi-ai.ts";
 import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { localMachine } from "../src/adapters/local.ts";
 import { runTool } from "../src/agent/tools/index.ts";

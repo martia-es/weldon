@@ -1,6 +1,6 @@
 // Keeps the conversation within the model limit by summarizing its older part.
 import type { Session } from "./session.ts";
-import type { Message, ModelProvider } from "./provider.ts";
+import type { Message, ModelProvider } from "./model.ts";
 
 const INSTRUCTIONS = `Summarize this conversation between a user and a coding agent, so the agent can continue without it.
 Keep what the user asked for and decided, in their words where it matters; the files read or changed and what was learned from them; errors still unsolved; and what was about to be done.

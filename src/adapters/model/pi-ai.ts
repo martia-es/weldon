@@ -2,20 +2,11 @@
 import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createProvider, type AssistantMessage, type Message, type Model, type Models, type Tool } from "@earendil-works/pi-ai";
+import { createProvider, type Model, type Models } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { parse } from "yaml";
-
-export type { AssistantMessage, Message, Tool as ToolSpec };
-
-export type ModelEvent = { type: "text"; delta: string } | { type: "done"; message: AssistantMessage };
-
-export interface ModelProvider {
-  /** In tokens. Without it the conversation is never summarized. */
-  contextWindow?: number;
-  stream(request: { system: string; messages: Message[]; tools: Tool[]; signal: AbortSignal }): AsyncIterable<ModelEvent>;
-}
+import type { ModelProvider } from "../../agent/model.ts";
 
 export function piProvider(models: Models, model: Model<string>): ModelProvider {
   return {

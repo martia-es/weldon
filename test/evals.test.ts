@@ -6,7 +6,7 @@ import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { CASES } from "../evals/dataset/cases.ts";
 import { check, createProject, judgeDoubt, runCase, score, testsCatch } from "../evals/lib/runner.ts";
-import { piProvider } from "../src/agent/provider.ts";
+import { piProvider } from "../src/adapters/model/pi-ai.ts";
 import { hasSandbox } from "../src/adapters/sandbox/sandbox.ts";
 
 test("the dataset covers the matrix without leaking versions between splits", () => {

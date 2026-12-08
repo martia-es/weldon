@@ -1,5 +1,5 @@
 // The conversation, and the port to keep it.
-import type { Message } from "./provider.ts";
+import type { Message } from "./model.ts";
 
 export type SessionEntry = { type: "message"; message: Message } | { type: "compaction"; summary: string; from: number };
 

@@ -175,7 +175,7 @@ Results are written to `evals/results/`, which is not versioned.
 | --- | --- |
 | `src/agent/loop.ts` | Agent loop and instructions. |
 | `src/agent/tools/` | Tools offered to the model, by task state. |
-| `src/agent/provider.ts` | Model access. |
+| `src/agent/model.ts` | Model port; `src/adapters/model/` implements it with pi-ai. |
 | `src/agent/session.ts` | Conversation and its storage port. |
 | `src/adapters/storage/` | Tasks, sessions and methodology on disk. |
 | `src/core/task/` | Task format and the storage port. |

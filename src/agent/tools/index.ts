@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../provider.ts";
+import type { ToolSpec } from "../model.ts";
 import type { Task } from "../../core/task/task.ts";
 import { activeTask, type Workspace } from "../../core/workspace.ts";
 import { IMPLEMENTATION_TOOLS } from "./implementation.ts";

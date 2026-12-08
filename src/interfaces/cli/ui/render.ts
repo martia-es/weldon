@@ -1,6 +1,6 @@
 // Keeps the conversation readable: one activity line while the agent works, then only its answer.
 import { styleText } from "node:util";
-import type { Message } from "../../../agent/provider.ts";
+import type { Message } from "../../../agent/model.ts";
 
 const width = () => Math.min(process.stdout.columns || 80, 88);
 

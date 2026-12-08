@@ -1,6 +1,6 @@
 import { compactIfNeeded } from "./compact.ts";
 import type { Session } from "./session.ts";
-import type { AssistantMessage, Message, ModelProvider } from "./provider.ts";
+import type { AssistantMessage, Message, ModelProvider } from "./model.ts";
 import { serializeTask } from "../core/task/task.ts";
 import { allowedTools, runTool } from "./tools/index.ts";
 import { activeTask, type Workspace } from "../core/workspace.ts";

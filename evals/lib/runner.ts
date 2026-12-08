@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { runTurn } from "../../src/agent/loop.ts";
 import { approvalNotice, Session } from "../../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../../src/core/workflow/methodology.ts";
-import type { ModelProvider } from "../../src/agent/provider.ts";
+import type { ModelProvider } from "../../src/agent/model.ts";
 import { FileTaskRegistry } from "../../src/adapters/storage/task-files.ts";
 import { localMachine } from "../../src/adapters/local.ts";
 import { hasSandbox, run, sandboxCommand } from "../../src/adapters/sandbox/sandbox.ts";

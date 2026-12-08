@@ -6,7 +6,7 @@ import { parseEnv } from "node:util";
 import { parseDocument } from "yaml";
 import { buildMethodology, serializeMethodology } from "./init.ts";
 import type { Prompter } from "../ui/prompt.ts";
-import { catalogModels, testModel } from "../../../agent/provider.ts";
+import { catalogModels, testModel } from "../../../adapters/model/pi-ai.ts";
 
 // The first model of each list is the suggested one.
 const PROVIDERS = [
