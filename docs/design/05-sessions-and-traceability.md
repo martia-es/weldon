@@ -19,7 +19,7 @@ Weldon-Task: T-0001
 Weldon-Session: 7f3a9c
 ```
 
-It commits only files changed during the session. Files already modified when the session started are shown to the human, not attributed or committed automatically.
+It commits only files changed during the session. Files already modified when the session started are shown to the human, not attributed or committed automatically. The session records what it leaves uncommitted, so after resuming it can still commit those files, unless their content has changed since.
 
 ## Verifications
 

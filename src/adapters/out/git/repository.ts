@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import type { CommandRunner, Repository } from "../../../ports/machine.ts";
 
@@ -25,6 +25,20 @@ export function gitRepository(runner: CommandRunner): Repository {
       } catch {
         return [];
       }
+    },
+    fingerprints(root, files) {
+      if (files.length === 0) return {};
+      const top = git(root, "rev-parse", "--show-toplevel").trim();
+      return Object.fromEntries(
+        files.flatMap((file) => {
+          if (!existsSync(resolve(top, file))) return [[file, "deleted"]];
+          try {
+            return [[file, git(top, "hash-object", "--", file).trim()]];
+          } catch {
+            return [];
+          }
+        }),
+      );
     },
     pathFrom: (root, top, file) => relative(realpathSync(root), resolve(top, file)),
     commit(top, files, message, options) {

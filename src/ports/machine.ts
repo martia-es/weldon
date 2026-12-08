@@ -9,6 +9,8 @@ export interface RunRequest {
   cwd: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** The project cannot be written, only temporary and cache folders. */
+  readOnly?: boolean;
   /** Only committing may change Git state. */
   allowGit?: boolean;
   /** Without it an isolated command only reaches this machine. Never taken from the model. */
@@ -30,6 +32,8 @@ export interface Repository {
   top(root: string): string;
   /** Files with uncommitted changes, relative to the top folder. Empty outside a repository. */
   dirtyFiles(root: string): string[];
+  /** Identifies the content of each file given from the top folder. Unreadable ones are left out. */
+  fingerprints(root: string, files: string[]): Record<string, string>;
   /** Where a file given from `top` sits, seen from `root`. */
   pathFrom(root: string, top: string, file: string): string;
   /** Stages and commits only these files. */
@@ -46,7 +50,7 @@ export interface ProjectFiles {
   /** Lines matching an extended regular expression, as "path:line: content". */
   search(root: string, pattern: string, limit: number): string[];
   /** Replaces `oldText`, or creates the file when it is empty. Only within `allowed`. */
-  edit(root: string, path: string, oldText: string, newText: string, allowed: string[]): string;
+  edit(root: string, path: string, oldText: string, newText: string, allowed: string[] | undefined): string;
 }
 
 /** The machine Weldon runs on. */

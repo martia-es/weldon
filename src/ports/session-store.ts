@@ -1,7 +1,10 @@
 // Port: where the conversation is kept.
 import type { Message } from "./model.ts";
 
-export type SessionEntry = { type: "message"; message: Message } | { type: "compaction"; summary: string; from: number };
+export type SessionEntry =
+  | { type: "message"; message: Message }
+  | { type: "compaction"; summary: string; from: number }
+  | { type: "pending"; files: Record<string, string> };
 
 export interface SessionStore {
   load(): SessionEntry[];

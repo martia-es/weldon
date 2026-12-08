@@ -1,4 +1,4 @@
-import { allowedFiles, fileAllowed, outOfScope, type Task } from "../domain/task/task.ts";
+import { fileAllowed, outOfScope, writeScope, type Task } from "../domain/task/task.ts";
 import { allowsNetwork } from "../domain/workflow/methodology.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -12,9 +12,9 @@ export async function gitCommit(workspace: Workspace, task: Task, message: strin
   if (files.length === 0) throw new Error(`Nothing to commit from this session${note}`);
 
   // Catches what bash changed: one file outside the list rejects the whole commit.
-  const allowed = allowedFiles(task.body);
+  const allowed = writeScope(task);
   const outside = files.filter((file) => !fileAllowed(allowed, repository.pathFrom(workspace.root, top, file)));
-  if (outside.length) throw new Error(outOfScope(outside, allowed));
+  if (outside.length) throw new Error(outOfScope(outside, allowed!));
 
   const full = `${message.trim()}\n\nWeldon-Task: ${task.meta.id}\nWeldon-Session: ${workspace.sessionId}`;
   const { code, output } = await repository.commit(top, files, full, { signal, allowNetwork: allowsNetwork(workspace.methodology) });

@@ -4,6 +4,7 @@ import type { AssistantMessage, Message, ModelProvider } from "../../ports/model
 import { systemPrompt } from "./prompt.ts";
 import { allowedTools, runTool } from "./tools/index.ts";
 import { activeTask, type Workspace } from "../workspace.ts";
+import { pendingWork } from "../baseline.ts";
 
 export interface RunOptions {
   provider: ModelProvider;
@@ -62,6 +63,8 @@ export async function runTurn(input: string, options: RunOptions): Promise<void>
       options.onTool?.(call.name, output, isError);
       session.add({ role: "toolResult", toolCallId: call.id, toolName: call.name, content: [{ type: "text", text: output }], isError, timestamp: Date.now() });
     }
+    // With worktrees the work is apart from the user's, so there is nothing to tell apart.
+    if (!workspace.worktrees) session.leave(pendingWork(workspace));
   }
   if (!signal.aborted) options.onText?.("\n[Step limit reached]");
 }
