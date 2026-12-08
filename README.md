@@ -32,7 +32,6 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 
 **Known limits**
 
-- The agent sometimes asks about clear requests, and sometimes decides something it should have asked. Read the assumptions and the diff before approving.
 - Sandboxed commands can still reach services on this machine, so a local proxy would give them internet access.
 - The optimizer has only been tested against a fake model; the current prompt was tuned by hand.
 
