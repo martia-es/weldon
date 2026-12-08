@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { dirtyFiles } from "../src/execution/code-tools.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { TaskRegistry } from "../src/core/task/registry.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { hasSandbox, sandboxCommand } from "../src/execution/sandbox.ts";
 import { allowedTools, runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
@@ -19,7 +19,7 @@ function setup() {
   git("config", "user.email", "test@example.com");
   git("config", "commit.gpgsign", "false");
   writeFileSync(join(root, "human.txt"), "uncommitted work\n");
-  const registry = new TaskRegistry(root);
+  const registry = new FileTaskRegistry(root);
   const task = registry.create("Greeting");
   task.meta.status = "in_progress";
   registry.save(task);

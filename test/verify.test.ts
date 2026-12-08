@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { TaskRegistry } from "../src/core/task/registry.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { hasSandbox } from "../src/execution/sandbox.ts";
 import { replaceSection } from "../src/core/task/task.ts";
 import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/execution/verify.ts";
@@ -22,7 +22,7 @@ function setup(command: string) {
   writeFileSync(join(root, ".gitignore"), ".weldon/\n");
   git("add", "-A");
   git("commit", "-qm", "Add greeting");
-  const registry = new TaskRegistry(root);
+  const registry = new FileTaskRegistry(root);
   const task = registry.create("Greeting");
   task.meta.status = "verify";
   task.meta.commits = [git("rev-parse", "HEAD")];

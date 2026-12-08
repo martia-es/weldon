@@ -5,10 +5,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Session } from "../../agent/loop.ts";
+import { loadMethodology } from "../../adapters/storage/methodology-file.ts";
+import { listSessions, sessionFile } from "../../adapters/storage/session-files.ts";
+import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
 import { loadProvider } from "../../agent/provider.ts";
-import { TaskRegistry } from "../../core/task/registry.ts";
-import { loadMethodology } from "../../core/workflow/methodology.ts";
+import { Session } from "../../agent/session.ts";
 import type { Workspace } from "../../core/workspace.ts";
 import { dirtyFiles } from "../../execution/code-tools.ts";
 import { headRevision } from "../../execution/git.ts";
@@ -60,10 +61,10 @@ if (subcommand) process.exit(["setup", "init", "help", "--help", "-h"].includes(
 // From here on, only wiring: build each piece and hand it to whoever uses it.
 const { provider, name } = loadProvider();
 const sessions = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
-const sessionId = resume ? await chooseSession(sessions, process.argv[3]) : randomUUID().slice(0, 8);
+const sessionId = resume ? await chooseSession(listSessions(sessions), process.argv[3]) : randomUUID().slice(0, 8);
 const workspace: Workspace = {
   root,
-  registry: new TaskRegistry(root),
+  registry: new FileTaskRegistry(root),
   methodology: loadMethodology(root),
   sessionId,
   baseline: new Set(dirtyFiles(root)),
@@ -71,7 +72,7 @@ const workspace: Workspace = {
   // `workspace.root` moves to the task's worktree.
   revision: () => headRevision(workspace.root),
 };
-const session = new Session(join(sessions, `${sessionId}.jsonl`));
+const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
 // Back to the unfinished task this session was working on.
 if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
 const terminal = openTerminal();

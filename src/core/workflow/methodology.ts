@@ -1,6 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { parse } from "yaml";
 import { splitFrontmatter } from "../task/frontmatter.ts";
 import { STATUSES, type Status, type TaskType } from "../task/task.ts";
@@ -75,13 +72,4 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
     ...(delivery ? { delivery } : {}),
     ...(setup ? { setup } : {}),
   };
-}
-
-/** Project replaces user, which replaces the default. No merging. */
-export function loadMethodology(projectRoot: string, home = homedir()): Methodology {
-  for (const root of [projectRoot, home]) {
-    const path = join(root, ".weldon", "methodology.md");
-    if (existsSync(path)) return parseMethodology(readFileSync(path, "utf8"), path);
-  }
-  return DEFAULT_METHODOLOGY;
 }

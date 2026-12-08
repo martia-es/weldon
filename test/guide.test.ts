@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { nextStep } from "../src/interfaces/cli/flows/guide.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { TaskRegistry } from "../src/core/task/registry.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { replaceSection } from "../src/core/task/task.ts";
 
 test("the next step follows the state of the task", () => {
-  const task = new TaskRegistry(mkdtempSync(join(tmpdir(), "weldon-"))).create("Greet");
+  const task = new FileTaskRegistry(mkdtempSync(join(tmpdir(), "weldon-"))).create("Greet");
   const step = () => nextStep(task, DEFAULT_METHODOLOGY);
   assert.match(nextStep(undefined, DEFAULT_METHODOLOGY, 2), /Describe.*2 open tasks/);
   assert.match(step(), /define it/);

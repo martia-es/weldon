@@ -1,12 +1,11 @@
 // Which past conversation `--resume` continues.
 import * as clack from "@clack/prompts";
-import { listSessions } from "../../../agent/loop.ts";
+import type { SessionSummary } from "../../../agent/session.ts";
 
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
 
 /** Without `wanted`, the user picks; without a terminal, the latest one. */
-export async function chooseSession(dir: string, wanted: string | undefined): Promise<string> {
-  const past = listSessions(dir);
+export async function chooseSession(past: SessionSummary[], wanted: string | undefined): Promise<string> {
   const chosen = wanted ? past.find((s) => s.id === wanted)?.id : past[0]?.id;
   if (!chosen) {
     console.error(wanted ? `Session not found in this project: ${wanted}` : "There are no sessions to resume in this project");

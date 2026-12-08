@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runInit } from "../src/interfaces/cli/commands/init.ts";
-import { DEFAULT_METHODOLOGY, loadMethodology } from "../src/core/workflow/methodology.ts";
+import { loadMethodology } from "../src/adapters/storage/methodology-file.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import type { Prompter } from "../src/interfaces/cli/ui/prompt.ts";
 import { runSetup } from "../src/interfaces/cli/commands/setup.ts";
 

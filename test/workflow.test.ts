@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/core/workflow/methodology.ts";
-import { TaskRegistry } from "../src/core/task/registry.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import type { Status, Task } from "../src/core/task/task.ts";
 import { approve, cancelTask, reopenTask, setBlocked, transition, type Context } from "../src/core/workflow/transitions.ts";
 
 const context: Context = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
 
-const newRegistry = () => new TaskRegistry(mkdtempSync(join(tmpdir(), "weldon-")));
+const newRegistry = () => new FileTaskRegistry(mkdtempSync(join(tmpdir(), "weldon-")));
 
 function define(task: Task): Task {
   const body = task.body

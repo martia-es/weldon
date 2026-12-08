@@ -5,15 +5,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn, Session } from "../src/agent/loop.ts";
+import { runTurn } from "../src/agent/loop.ts";
+import { sessionFile } from "../src/adapters/storage/session-files.ts";
+import { Session } from "../src/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import { piProvider } from "../src/agent/provider.ts";
-import { TaskRegistry } from "../src/core/task/registry.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
 function workspaceAt(root: string): Workspace {
-  return { root, registry: new TaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
+  return { root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
 }
 
 test("a long conversation is summarized for the model and kept whole on disk", async () => {
@@ -24,7 +26,7 @@ test("a long conversation is summarized for the model and kept whole on disk", a
   models.setProvider(faux.provider);
   const provider = { ...piProvider(models, faux.getModel()), contextWindow: 8_000 };
   const path = join(root, "session.jsonl");
-  const session = new Session(path);
+  const session = new Session(sessionFile(path));
   session.add({ role: "user", content: `old request ${"y".repeat(8_000)}`, timestamp: 1 });
   faux.setResponses([
     fauxAssistantMessage([fauxToolCall("read_file", { path: "big.txt" })], { stopReason: "toolUse" }),
@@ -39,7 +41,7 @@ test("a long conversation is summarized for the model and kept whole on disk", a
   // The call stays with its result.
   assert.deepEqual(sent.map((m) => m.role), ["user", "assistant", "toolResult", "assistant"]);
 
-  const resumed = new Session(path);
+  const resumed = new Session(sessionFile(path));
   assert.deepEqual(resumed.context().map((m) => m.role), sent.map((m) => m.role));
   assert.match(JSON.stringify(resumed.messages), /old request/);
 });

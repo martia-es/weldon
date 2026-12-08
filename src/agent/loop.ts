@@ -1,7 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
 import { compactIfNeeded } from "./compact.ts";
+import type { Session } from "./session.ts";
 import type { AssistantMessage, Message, ModelProvider } from "./provider.ts";
 import { serializeTask } from "../core/task/task.ts";
 import { allowedTools, runTool } from "./tools/index.ts";
@@ -20,95 +18,6 @@ Code can only change while the task is in_progress.
 If a task cannot advance, for example because another one must be done first, block it with block_task, create the missing task and tell the user. Unblock it only once that is resolved. Cancel or reopen a task only when the work calls for it, and say why.
 While implementing, stay within the approved scope; if it must change, or something is ambiguous, return the task to definition and ask.
 Run the project tests, commit with git_commit, then request verify.`;
-
-/** Append-only JSONL transcript. An existing file is loaded, to continue it. */
-export class Session {
-  /** Everything said. What the model receives is `context()`. */
-  readonly messages: Message[] = [];
-  /** Summary standing in for the first `from` messages. */
-  compaction: { summary: string; from: number } | undefined;
-  private parentId: string | null = null;
-  private readonly path: string | undefined;
-
-  constructor(path?: string) {
-    this.path = path;
-    if (!path) return;
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    if (!existsSync(path)) return;
-    for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {
-      const entry = JSON.parse(line) as { type?: string; id: string; message: Message; summary: string; from: number };
-      this.parentId = entry.id;
-      if (entry.type === "compaction") {
-        this.compaction = { summary: entry.summary, from: entry.from };
-        continue;
-      }
-      const { message } = entry;
-      // Failed replies stay on disk but are never sent back to the model.
-      if (message.role === "assistant" && (message.stopReason === "error" || message.stopReason === "aborted")) continue;
-      this.messages.push(message);
-    }
-  }
-
-  add(message: Message, record = true): void {
-    if (record) this.messages.push(message);
-    this.append("message", { message });
-  }
-
-  compact(summary: string, from: number): void {
-    this.compaction = { summary, from };
-    this.append("compaction", { summary, from });
-  }
-
-  context(): Message[] {
-    if (!this.compaction) return this.messages;
-    const { summary, from } = this.compaction;
-    // Thinking is tied to the history it was produced with, which is no longer sent.
-    const recent = this.messages.slice(from).map((m) => (m.role === "assistant" ? { ...m, content: m.content.filter((block) => block.type !== "thinking") } : m));
-    return [notice(`Summary of the earlier conversation:\n${summary}`), ...recent];
-  }
-
-  private append(type: string, data: object): void {
-    if (!this.path) return;
-    const id = randomUUID();
-    const entry = { type, id, parentId: this.parentId, timestamp: new Date().toISOString(), ...data };
-    appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
-    this.parentId = id;
-  }
-}
-
-export interface SessionSummary {
-  id: string;
-  used: Date;
-  /** What the user first asked for. */
-  title: string;
-  /** What the user wrote last. */
-  last: string;
-}
-
-/** Sessions stored in `dir`, most recently used first. */
-export function listSessions(dir: string): SessionSummary[] {
-  const files = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".jsonl")) : [];
-  return files
-    .map((file) => {
-      const path = join(dir, file);
-      const asked = new Session(path).messages.flatMap((message) =>
-        message.role === "user" && typeof message.content === "string" && !message.content.startsWith("[Weldon]")
-          ? [message.content.replace(/\s+/g, " ").trim()]
-          : [],
-      );
-      return { id: file.slice(0, -".jsonl".length), used: statSync(path).mtime, title: asked[0] ?? "(no messages)", last: asked.at(-1) ?? "" };
-    })
-    .sort((a, b) => b.used.getTime() - a.used.getTime());
-}
-
-/** Tells the model about something the user did through a command, which it otherwise cannot see. */
-export function notice(text: string): Message {
-  return { role: "user", content: `[Weldon] ${text}`, timestamp: Date.now() };
-}
-
-export function approvalNotice(taskId: string, outcome: string): Message {
-  return notice(`The user ran /approve on ${taskId}. ${outcome}`);
-}
 
 export interface RunOptions {
   provider: ModelProvider;
