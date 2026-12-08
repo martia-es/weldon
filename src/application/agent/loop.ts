@@ -13,6 +13,7 @@ export interface RunOptions {
   signal: AbortSignal;
   onText?: (delta: string) => void;
   onTool?: (name: string, output: string, isError: boolean) => void;
+  onToolStart?: (name: string, args: Record<string, unknown>) => void;
   maxSteps?: number;
   /** Replaces the base instructions, to evaluate other prompts. */
   instructions?: string;
@@ -53,6 +54,7 @@ export async function runTurn(input: string, options: RunOptions): Promise<void>
       if (signal.aborted) output = "Cancelled by the user";
       else if (reply.stopReason === "length") output = "Not executed: the response was truncated. Repeat the call.";
       else {
+        options.onToolStart?.(call.name, call.arguments);
         try {
           output = await runTool(workspace, call.name, call.arguments, signal);
           isError = false;

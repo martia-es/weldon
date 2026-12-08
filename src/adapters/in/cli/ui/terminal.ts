@@ -3,7 +3,7 @@ import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
 import type { FlowUI } from "../../../../ports/flow-ui.ts";
 import type { Option } from "./prompt.ts";
-import { wrap } from "./render.ts";
+import { holdActivity, wrap } from "./render.ts";
 
 export interface Menus extends FlowUI {
   /** Like `choose`, filtering as the user types. */
@@ -61,7 +61,14 @@ export function openTerminal(): Terminal {
         : undefined,
     input: (message) => menu<string>(() => clack.text({ message })),
     search: (message, options) => menu<string>(() => clack.autocomplete<string>({ message, options })),
-    confirm: async (question) => (await reader.question(`${question} [y/N] `)).trim().toLowerCase() === "y",
+    async confirm(question) {
+      const resume = holdActivity();
+      try {
+        return (await reader.question(`\n${question} [y/N] `)).trim().toLowerCase() === "y";
+      } finally {
+        resume();
+      }
+    },
     async cancellable(work) {
       running = new AbortController();
       try {

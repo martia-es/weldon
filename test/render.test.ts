@@ -24,3 +24,12 @@ test("text appears as it arrives, and steps stay collapsed", () => {
   assert.match(screen, /2 steps/);
   assert.match(log.join("\n"), /read_file[\s\S]*contents/);
 });
+
+test("while a tool runs, the screen says which one", () => {
+  let screen = "";
+  const out = { isTTY: true, write: (chunk: string) => ((screen += chunk), true) } as NodeJS.WriteStream;
+  const answer = reply([], out);
+  answer.toolStart("bash", { command: "npm test" });
+  assert.match(stripVTControlCharacters(screen), /Running: npm test · 0s · Ctrl\+C to stop/);
+  answer.finish();
+});

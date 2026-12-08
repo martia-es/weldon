@@ -1,8 +1,9 @@
 // Input line under a separator that carries the status. Readline does the editing.
 // Nothing is drawn below the cursor: readline erases it whenever it repaints, for example on resize.
-import { clearLine, cursorTo } from "node:readline";
+import { clearLine, clearScreenDown, cursorTo, moveCursor } from "node:readline";
 import type { Interface } from "node:readline/promises";
 import { styleText } from "node:util";
+import { userLine } from "./render.ts";
 
 const PROMPT = "❯ ";
 
@@ -38,6 +39,13 @@ export async function boxedQuestion(terminal: Interface, status: string, placeho
     const text = await answer;
     // The placeholder must not stay behind an empty answer.
     if (!text) clearLine(out, 0);
+    else {
+      // Repaints what was sent, so it stands out from the replies.
+      moveCursor(out, 0, -Math.ceil((PROMPT.length + text.length) / columns));
+      cursorTo(out, 0);
+      clearScreenDown(out);
+      out.write(`${userLine(text)}\n`);
+    }
     return text;
   } catch (error) {
     if (!menu.signal.aborted) throw error;

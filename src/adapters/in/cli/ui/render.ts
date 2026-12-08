@@ -1,8 +1,11 @@
 // Keeps the conversation readable: the model's words as they arrive, and one activity line instead of its steps.
-import { styleText } from "node:util";
+import { stripVTControlCharacters, styleText } from "node:util";
 import type { Message } from "../../../../ports/model.ts";
 
 const width = () => Math.min(process.stdout.columns || 80, 88);
+
+/** What the user wrote, as a highlighted bar. */
+export const userLine = (text: string) => styleText(["bgBlue", "whiteBright", "bold"], ` ❯ ${text} `);
 
 /** Wraps long lines, keeping the indentation of list items. */
 export function wrap(text: string, max = width(), indent = "  "): string {
@@ -28,7 +31,10 @@ export function wrap(text: string, max = width(), indent = "  "): string {
 export function format(markdown: string): string {
   return wrap(markdown.trim().replace(/^#+ /gm, "").replace(/\n{3,}/g, "\n\n"))
     .replace(/\*\*(.+?)\*\*/g, (_, text) => styleText("bold", text))
-    .replace(/`([^`\n]+)`/g, (_, text) => styleText("cyan", text));
+    .replace(/`([^`\n]+)`/g, (_, text) => styleText("cyan", text))
+    .split("\n")
+    .map((line) => styleText("whiteBright", line))
+    .join("\n");
 }
 
 /** A past conversation: what the user wrote and the final answers, without the steps. */
@@ -37,7 +43,7 @@ export function history(messages: Message[]): string {
     .flatMap((message) => {
       if (message.role === "user") {
         const text = typeof message.content === "string" ? message.content : "";
-        return text && !text.startsWith("[Weldon]") ? [`${styleText("cyan", "❯")} ${wrap(text).trimStart()}`] : [];
+        return text && !text.startsWith("[Weldon]") ? [userLine(wrap(text).trimStart())] : [];
       }
       // Text next to a tool call is the model narrating its steps.
       if (message.role !== "assistant" || message.content.some((block) => block.type === "toolCall")) return [];
@@ -49,14 +55,62 @@ export function history(messages: Message[]): string {
 
 const ACTIVITY: Record<string, string> = {
   list_files: "Reading the code",
-  search: "Reading the code",
-  read_file: "Reading the code",
+  search: "Searching the code",
+  read_file: "Reading",
   update_task: "Writing the task",
   ask_question: "Writing the task",
   answer_question: "Writing the task",
-  edit_file: "Editing files",
-  bash: "Running commands",
+  edit_file: "Editing",
+  bash: "Running",
+  git_commit: "Committing",
 };
+
+/** What a tool is about to do, with the file or command it works on. */
+function describe(name: string, args: Record<string, unknown>): string {
+  const label = ACTIVITY[name] ?? "Working";
+  const target = args.command ?? args.path;
+  return typeof target === "string" ? `${label}: ${target.replace(/\s+/g, " ")}` : label;
+}
+
+const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+let held = false;
+
+/** Freezes the activity line while the user is asked something. Returns how to resume it. */
+export function holdActivity(): () => void {
+  held = true;
+  return () => void (held = false);
+}
+
+/** An animated line saying what is going on and for how long, so work never looks stopped. */
+export function activityLine(out: NodeJS.WriteStream = process.stdout) {
+  let timer: NodeJS.Timeout | undefined;
+  let label = "";
+  let since = 0;
+  let frame = 0;
+  const draw = () => {
+    if (held) return;
+    const seconds = Math.floor((Date.now() - since) / 1000);
+    const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+    const tail = ` · ${time} · Ctrl+C to stop`;
+    const text = label.slice(0, Math.max(10, width() - tail.length - 3));
+    out.write(`\r\x1b[2K${styleText("magenta", FRAMES[frame++ % FRAMES.length]!)} ${text}${styleText("gray", tail)}`);
+  };
+  return {
+    show(next: string) {
+      if (!out.isTTY) return;
+      label = next;
+      since = Date.now();
+      draw();
+      timer ??= setInterval(draw, 120).unref();
+    },
+    hide() {
+      if (!timer) return;
+      clearInterval(timer);
+      timer = undefined;
+      out.write("\r\x1b[2K");
+    },
+  };
+}
 // Worth keeping on screen once the activity line is gone.
 const MILESTONES = new Set(["create_task", "git_commit"]);
 
@@ -81,7 +135,7 @@ function typewriter(write: (chunk: string) => void, max = width()) {
       .map((part) => {
         if (part === "**") bold = !bold;
         else if (part === "`") code = !code;
-        else if (part) return code ? styleText("cyan", part) : bold ? styleText("bold", part) : part;
+        else if (part) return styleText(code ? "cyan" : bold ? ["whiteBright", "bold"] : "whiteBright", part);
         return "";
       })
       .join("");
@@ -123,41 +177,52 @@ function typewriter(write: (chunk: string) => void, max = width()) {
 export function reply(log: string[] = [], out: NodeJS.WriteStream = process.stdout) {
   let steps = 0;
   let writing = false;
-  const erase = () => out.isTTY && out.write("\r\x1b[2K");
-  const activity = (label: string) => {
-    erase();
-    if (out.isTTY) out.write(styleText("gray", `⋯ ${label}`));
+  const activity = activityLine(out);
+  let block = "";
+  const write = (chunk: string) => {
+    block += chunk;
+    out.write(chunk);
   };
-  const words = typewriter((chunk) => out.write(chunk));
+  const words = typewriter(write);
   const endText = () => {
     if (writing) words.end();
     writing = false;
   };
-  activity("Thinking");
+  // Text followed by a tool call was not the final answer: repaint it gray, if it is still on screen.
+  const demote = () => {
+    endText();
+    const rows = block.split("\n").length - 1;
+    if (out.isTTY && block && rows < (out.rows || 24)) out.write(`\x1b[${rows}A\r\x1b[J${styleText("gray", stripVTControlCharacters(block))}`);
+    block = "";
+  };
+  activity.show("Thinking");
   return {
     text(delta: string) {
       if (!writing) {
         if (!delta.trim()) return;
-        erase();
+        activity.hide();
         out.write("\n");
         writing = true;
         delta = delta.trimStart();
       }
       words.push(delta);
     },
+    toolStart(name: string, args: Record<string, unknown>) {
+      demote();
+      activity.show(describe(name, args));
+    },
     tool(name: string, output: string, isError: boolean) {
-      endText();
+      demote();
       log.push(step(name, output, isError));
       steps++;
       if (MILESTONES.has(name) && !isError) {
-        erase();
+        activity.hide();
         out.write(`${styleText("green", "✔")} ${output.split("\n")[0]!.slice(0, width() - 2)}\n`);
       }
-      activity(ACTIVITY[name] ?? "Working");
+      activity.show("Thinking");
     },
     finish() {
-      // The activity line is only on screen when no text is being written.
-      if (!writing) erase();
+      activity.hide();
       endText();
       if (steps) out.write(`${styleText("magenta", `▸ ${steps} step${steps === 1 ? "" : "s"}`)} ${styleText("gray", "· Ctrl+O to expand")}\n`);
     },

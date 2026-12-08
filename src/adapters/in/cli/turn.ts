@@ -6,7 +6,7 @@ import { reply } from "./ui/render.ts";
 export async function showTurn(message: string, options: Pick<RunOptions, "provider" | "workspace" | "session" | "signal">, log: string[]): Promise<void> {
   const answer = reply(log);
   try {
-    await runTurn(message, { ...options, onText: answer.text, onTool: answer.tool });
+    await runTurn(message, { ...options, onText: answer.text, onTool: answer.tool, onToolStart: answer.toolStart });
   } finally {
     answer.finish();
   }

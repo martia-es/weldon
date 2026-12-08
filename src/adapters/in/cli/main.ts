@@ -25,7 +25,7 @@ import { showTurn } from "./turn.ts";
 import { repl } from "./repl.ts";
 import { logo, welcome } from "./ui/banner.ts";
 import { terminalPrompter } from "./ui/prompt.ts";
-import { history } from "./ui/render.ts";
+import { activityLine, history } from "./ui/render.ts";
 import { openTerminal } from "./ui/terminal.ts";
 
 const root = process.cwd();
@@ -99,7 +99,17 @@ const flow: FlowDeps = {
       await showTurn(message, { provider: model.provider, workspace, session, signal }, log);
       return !signal.aborted;
     }),
-  checks: (id) => terminal.cancellable((signal) => (trees?.sync(), runChecks(workspace, id, signal))),
+  checks: (id) =>
+    terminal.cancellable(async (signal) => {
+      trees?.sync();
+      const activity = activityLine();
+      activity.show("Running checks");
+      try {
+        return await runChecks(workspace, id, signal);
+      } finally {
+        activity.hide();
+      }
+    }),
 };
 
 console.log(welcome(model.name, root));
