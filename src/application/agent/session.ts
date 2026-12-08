@@ -8,6 +8,8 @@ export class Session {
   readonly messages: Message[] = [];
   /** Summary standing in for the first `from` messages. */
   compaction: { summary: string; from: number } | undefined;
+  /** Uncommitted changes the session left, by file. */
+  left: Record<string, string> = {};
   private readonly store: SessionStore | undefined;
 
   constructor(store?: SessionStore) {
@@ -15,6 +17,10 @@ export class Session {
     for (const entry of store?.load() ?? []) {
       if (entry.type === "compaction") {
         this.compaction = { summary: entry.summary, from: entry.from };
+        continue;
+      }
+      if (entry.type === "pending") {
+        this.left = entry.files;
         continue;
       }
       const { message } = entry;
@@ -32,6 +38,12 @@ export class Session {
   compact(summary: string, from: number): void {
     this.compaction = { summary, from };
     this.store?.append({ type: "compaction", summary, from });
+  }
+
+  leave(files: Record<string, string>): void {
+    if (JSON.stringify(files) === JSON.stringify(this.left)) return;
+    this.left = files;
+    this.store?.append({ type: "pending", files });
   }
 
   /** Spent on the replies kept in the conversation. */
