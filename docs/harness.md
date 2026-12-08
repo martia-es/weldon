@@ -448,7 +448,7 @@ With `delivery` set to `pr` or `local`:
 
 - Folder: `../<project>.worktrees/<id>`.
 - Branch: `weldon/<id>-<title>`, with an `-rN` suffix if reopened.
-- If there is a `setup`, it runs when the worktree is created, and what it leaves behind does not count as the task's work.
+- If there is a `setup`, it runs when the worktree is created, and what it leaves behind does not count as the task's work. That list is kept in Git's folder for the worktree (`weldon-setup.json`), so it survives a restart.
 - On cancel or delivery the worktree is removed if it has no pending changes. The branch stays.
 
 ### Delivery
@@ -546,7 +546,6 @@ Observed by reading the code; not reproduced with tests.
 - Outside investigations, an empty `Files` list **does not restrict** (only possible if the methodology drops the `files` condition).
 - Without a sandbox, an investigation's `bash` can still write after you confirm; the commit is rejected.
 - The approval barriers are methodology conditions: a hand-edited file that removes `approval:*` disables them (`init` does not allow removing them).
-- In a worktree, after a restart `setup` leftovers may count as the task's work.
 - The `answer_question` guard does not survive a restart either.
 - The cost shown does not include summary calls or failed replies.
 - The token estimate is rough.
