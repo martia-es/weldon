@@ -1,4 +1,3 @@
-import { editFile } from "../../adapters/files/edit-file.ts";
 import { gitCommit } from "../../application/commit.ts";
 import { bash } from "../../application/shell.ts";
 import { allowedFiles } from "../../core/task/task.ts";
@@ -10,7 +9,7 @@ const edit: Tool = {
   execute({ workspace, task, args }) {
     const { old_text, new_text } = args;
     if (typeof old_text !== "string" || typeof new_text !== "string") throw new Error("old_text and new_text must be strings");
-    return editFile(workspace.root, text(args, "path"), old_text, new_text, allowedFiles(task!.body));
+    return workspace.files.edit(workspace.root, text(args, "path"), old_text, new_text, allowedFiles(task!.body));
   },
 };
 

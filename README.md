@@ -180,7 +180,7 @@ Results are written to `evals/results/`, which is not versioned.
 | `src/adapters/storage/` | Tasks, sessions and methodology on disk. |
 | `src/core/task/` | Task format and the storage port. |
 | `src/core/workflow/` | Gates and state changes. |
-| `src/core/ports.ts` | Ports for Git, commands and worktrees. |
+| `src/core/ports.ts` | Ports for files, Git, commands and worktrees. |
 | `src/application/` | Commands, commits and checks. |
 | `src/adapters/` | Git, sandbox and file access. |
 | `src/interfaces/cli/main.ts` | Entry point: subcommands and wiring. |

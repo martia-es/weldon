@@ -36,6 +36,17 @@ export interface Repository {
   show(root: string, hash: string): string;
 }
 
+/** The project's own files, as the agent may see and change them. Paths are relative to `root`. */
+export interface ProjectFiles {
+  /** Throws for anything outside the project or holding secrets. */
+  read(root: string, path: string): string;
+  list(root: string): string[];
+  /** Lines containing `text`, as "path:line: content". */
+  search(root: string, text: string, limit: number): string[];
+  /** Replaces `oldText`, or creates the file when it is empty. Only within `allowed`. */
+  edit(root: string, path: string, oldText: string, newText: string, allowed: string[]): string;
+}
+
 export interface Isolation {
   /** Points the workspace at the worktree of the active task, or back at the project. */
   sync(): void;

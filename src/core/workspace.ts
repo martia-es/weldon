@@ -1,4 +1,4 @@
-import type { CommandRunner, Repository } from "./ports.ts";
+import type { CommandRunner, ProjectFiles, Repository } from "./ports.ts";
 import type { Methodology } from "./workflow/methodology.ts";
 import type { TaskRegistry } from "./task/registry.ts";
 import type { Task } from "./task/task.ts";
@@ -9,6 +9,7 @@ export interface Workspace {
   methodology: Methodology;
   runner: CommandRunner;
   repository: Repository;
+  files: ProjectFiles;
   sessionId: string;
   activeTaskId?: string;
   revision(): string | undefined;
