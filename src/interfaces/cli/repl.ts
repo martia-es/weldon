@@ -1,8 +1,7 @@
 // The conversation: read a line, run it as a command or send it to the agent.
 import { styleText } from "node:util";
 import { activeTask } from "../../core/workspace.ts";
-import { pickCommand } from "./commands/picker.ts";
-import { runCommand, type CommandContext } from "./commands/slash.ts";
+import { pickCommand, runCommand, type CommandContext } from "./commands/slash.ts";
 import { advance } from "../../application/flow.ts";
 import { nextStep, placeholder } from "./guide.ts";
 import { boxedQuestion } from "./ui/input-box.ts";

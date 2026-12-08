@@ -1,10 +1,11 @@
-// What each "/" command does. A new command is a new entry here, plus its line in `guide.ts`.
+// The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
 import { notice, type Session } from "../../../agent/session.ts";
-import { serializeTask, type Task } from "../../../core/task/task.ts";
-import { block, cancel, reopen, unblock } from "../../../core/workflow/lifecycle.ts";
-import { activate, activeTask } from "../../../core/workspace.ts";
 import { advance, reject, type FlowDeps } from "../../../application/flow.ts";
-import { HELP } from "../guide.ts";
+import { isClosed, serializeTask, type Task } from "../../../core/task/task.ts";
+import { block, cancel, reopen, unblock } from "../../../core/workflow/lifecycle.ts";
+import { activate, activeTask, type Workspace } from "../../../core/workspace.ts";
+import { INTRO } from "../guide.ts";
+import type { Menus } from "../ui/terminal.ts";
 
 export interface CommandContext {
   flow: FlowDeps;
@@ -25,7 +26,30 @@ export interface Typed {
 /** What the loop must do afterwards: leave, or show the next step again. */
 export type Outcome = "quit" | "repeat-hint" | void;
 
-type Command = (context: CommandContext, typed: Typed) => Outcome | Promise<Outcome>;
+/** The tasks a command can act on. */
+interface Tasks {
+  active: Task | undefined;
+  open: Task[];
+  blocked: Task[];
+  closed: Task[];
+}
+
+interface Command {
+  name: string;
+  /** What to type after the name, as shown in the help. */
+  args?: string;
+  summary: string;
+  /** Whether the menu offers it now. Always, when absent. */
+  offered?(tasks: Tasks): boolean;
+  /** What the menu asks after picking it. Undefined when the user dismisses it. */
+  ask?(menus: Menus, tasks: Tasks): Promise<string | undefined>;
+  run(context: CommandContext, typed: Typed): Outcome | Promise<Outcome>;
+}
+
+const whichTask = (list: "open" | "blocked" | "closed") => (menus: Menus, tasks: Tasks) =>
+  menus.choose("Which task?", tasks[list].map(({ meta }) => ({ value: meta.id, label: `${meta.id}  ${meta.title}`, hint: meta.status })));
+
+const reason = (question: string) => async (menus: Menus) => (await menus.input(question))?.trim();
 
 /** Records a command in the transcript, so the model knows about it. */
 function report({ flow, session }: CommandContext, result: string): void {
@@ -33,60 +57,146 @@ function report({ flow, session }: CommandContext, result: string): void {
   session.add(notice(`The user ran a command: ${result}`));
 }
 
-const COMMANDS = new Map<string, Command>([
-  ["/quit", () => "quit"],
-  ["/help", ({ flow }) => {
-    flow.ui.print(HELP);
-    return "repeat-hint";
-  }],
-  ["/details", ({ flow, details }) => flow.ui.print(details())],
-  ["/board", ({ flow }) => {
-    for (const { meta } of flow.workspace.registry.list()) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
-  }],
-  ["/task", async ({ flow }, { argument }) => {
-    activate(flow.workspace, argument ?? "");
-    flow.ui.print(serializeTask(activeTask(flow.workspace)!));
-    await advance(flow);
-  }],
-  ["/block", async (context, { text }) => {
-    const { flow, task } = context;
-    if (!task || !text) return flow.ui.print("Usage, with an open task: /block <reason>");
-    const until = await flow.ui.input("What would unblock it?");
-    if (until?.trim()) report(context, block(flow.workspace, task.meta.id, text, until.trim()));
-  }],
-  ["/unblock", async (context, { argument }) => {
-    const { flow, task } = context;
-    const id = argument ?? task?.meta.id;
-    if (!id) return flow.ui.print("Usage: /unblock <id>");
-    report(context, unblock(flow.workspace, id));
-    activate(flow.workspace, id);
-    await advance(flow);
-  }],
-  ["/cancel", (context, { text }) => {
-    const { flow, task } = context;
-    if (!task || !text) return flow.ui.print("Usage, with an open task: /cancel <reason>");
-    report(context, cancel(flow.workspace, task.meta.id, text));
-  }],
-  ["/reopen", async (context, { argument, text }) => {
-    const { flow } = context;
-    if (!argument) return flow.ui.print("Usage: /reopen <id>");
-    const why = text.split(/\s+/).slice(1).join(" ") || (await flow.ui.input("Why reopen it?"))?.trim();
-    if (!why) return;
-    report(context, reopen(flow.workspace, argument, why));
-    activate(flow.workspace, argument);
-  }],
-  ["/reject", async ({ flow, task }, { text }) => {
-    if (task?.meta.status !== "verify" || !text) return flow.ui.print("Usage, with a task in verify: /reject <reason>");
-    if (await reject(flow, task.meta.id, text)) await advance(flow);
-  }],
-  // Brings back a menu that was dismissed.
-  ["/approve", ({ flow }) => advance(flow)],
-]);
+/** In the order the menu and the help show them. */
+const COMMANDS: Command[] = [
+  {
+    name: "/approve",
+    summary: "review and decide on the current task",
+    offered: ({ active }) => !active?.meta.blocked && ["definition", "todo", "verify"].includes(active?.meta.status ?? ""),
+    // Brings back a menu that was dismissed.
+    run: ({ flow }) => advance(flow),
+  },
+  {
+    name: "/reject",
+    args: "<reason>",
+    summary: "send the result back with a reason",
+    offered: ({ active }) => active?.meta.status === "verify",
+    ask: reason("What is wrong?"),
+    async run({ flow, task }, { text }) {
+      if (task?.meta.status !== "verify" || !text) return flow.ui.print("Usage, with a task in verify: /reject <reason>");
+      if (await reject(flow, task.meta.id, text)) await advance(flow);
+    },
+  },
+  {
+    name: "/task",
+    args: "<id>",
+    summary: "open a task",
+    offered: ({ open }) => open.length > 0,
+    ask: whichTask("open"),
+    async run({ flow }, { argument }) {
+      activate(flow.workspace, argument ?? "");
+      flow.ui.print(serializeTask(activeTask(flow.workspace)!));
+      await advance(flow);
+    },
+  },
+  {
+    name: "/block",
+    args: "<reason>",
+    summary: "stop the current task until something happens",
+    offered: ({ active }) => !!active && !active.meta.blocked && active.meta.status !== "backlog" && !isClosed(active.meta.status),
+    ask: reason("Why?"),
+    async run(context, { text }) {
+      const { flow, task } = context;
+      if (!task || !text) return flow.ui.print("Usage, with an open task: /block <reason>");
+      const until = await flow.ui.input("What would unblock it?");
+      if (until?.trim()) report(context, block(flow.workspace, task.meta.id, text, until.trim()));
+    },
+  },
+  {
+    name: "/unblock",
+    args: "[id]",
+    summary: "resume a blocked task",
+    offered: ({ blocked }) => blocked.length > 0,
+    ask: whichTask("blocked"),
+    async run(context, { argument }) {
+      const { flow, task } = context;
+      const id = argument ?? task?.meta.id;
+      if (!id) return flow.ui.print("Usage: /unblock <id>");
+      report(context, unblock(flow.workspace, id));
+      activate(flow.workspace, id);
+      await advance(flow);
+    },
+  },
+  {
+    name: "/cancel",
+    args: "<reason>",
+    summary: "drop the current task",
+    offered: ({ active }) => !!active && !isClosed(active.meta.status),
+    ask: reason("Why?"),
+    run(context, { text }) {
+      const { flow, task } = context;
+      if (!task || !text) return flow.ui.print("Usage, with an open task: /cancel <reason>");
+      report(context, cancel(flow.workspace, task.meta.id, text));
+    },
+  },
+  {
+    name: "/reopen",
+    args: "<id>",
+    summary: "bring back a done or cancelled task",
+    offered: ({ closed }) => closed.length > 0,
+    ask: whichTask("closed"),
+    async run(context, { argument, text }) {
+      const { flow } = context;
+      if (!argument) return flow.ui.print("Usage: /reopen <id>");
+      const why = text.split(/\s+/).slice(1).join(" ") || (await flow.ui.input("Why reopen it?"))?.trim();
+      if (!why) return;
+      report(context, reopen(flow.workspace, argument, why));
+      activate(flow.workspace, argument);
+    },
+  },
+  {
+    name: "/board",
+    summary: "list tasks",
+    run({ flow }) {
+      for (const { meta } of flow.workspace.registry.list()) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
+    },
+  },
+  { name: "/details", summary: "expand the agent's last steps", run: ({ flow, details }) => flow.ui.print(details()) },
+  {
+    name: "/help",
+    summary: "how Weldon works",
+    run({ flow }) {
+      flow.ui.print(help());
+      return "repeat-hint";
+    },
+  },
+  { name: "/quit", summary: "exit", run: () => "quit" },
+];
+
+const find = (name: string) => COMMANDS.find((command) => command.name === name);
+
+function help(): string {
+  const list = COMMANDS.map(({ name, args = "", summary }) => `  ${`${name} ${args}`.padEnd(20)}${summary}`);
+  return `${INTRO}
+
+Type / to pick a command, or write it:
+${list.join("\n")}
+
+Ctrl+C stops a reply. Ctrl+O also expands the steps the agent took.`;
+}
 
 /** `input` is a trimmed line starting with "/". */
 export async function runCommand(input: string, context: CommandContext): Promise<Outcome> {
   const [name = "", argument] = input.split(/\s+/);
-  const command = COMMANDS.get(name);
+  const command = find(name);
   if (!command) return context.flow.ui.print(`Unknown command: ${name}`);
-  return command(context, { argument, text: input.slice(name.length).trim() });
+  return command.run(context, { argument, text: input.slice(name.length).trim() });
+}
+
+/** The menu that opens with "/": the chosen command plus what it needs. Empty when dismissed. */
+export async function pickCommand(workspace: Workspace, menus: Menus): Promise<string> {
+  const open = workspace.registry.list();
+  const tasks: Tasks = {
+    active: activeTask(workspace),
+    open,
+    blocked: open.filter((t) => t.meta.blocked),
+    closed: workspace.registry.list(true).filter((t) => isClosed(t.meta.status)),
+  };
+  const offered = COMMANDS.filter((command) => command.offered?.(tasks) ?? true);
+  const name = await menus.search("Command", offered.map((c) => ({ value: c.name, label: `${c.name.padEnd(10)}${c.summary}` })));
+  const command = name ? find(name) : undefined;
+  if (!command) return "";
+  if (!command.ask) return command.name;
+  const answer = await command.ask(menus, tasks);
+  return answer ? `${command.name} ${answer}` : "";
 }

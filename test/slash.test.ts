@@ -7,8 +7,7 @@ import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
 import { localMachine } from "../src/adapters/local.ts";
 import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
 import type { Workspace } from "../src/core/workspace.ts";
-import { pickCommand } from "../src/interfaces/cli/commands/picker.ts";
-import { runCommand, type CommandContext } from "../src/interfaces/cli/commands/slash.ts";
+import { pickCommand, runCommand, type CommandContext } from "../src/interfaces/cli/commands/slash.ts";
 import type { Menus } from "../src/interfaces/cli/ui/terminal.ts";
 
 function setup(answers: string[] = []) {
@@ -56,4 +55,15 @@ test("the command menu asks for what the command needs", async () => {
   assert.equal(await pickCommand(workspace, menus), "/reject wrong colour");
   assert.equal(await pickCommand(workspace, menus), "/task T-0001");
   assert.equal(await pickCommand(workspace, menus), "");
+});
+
+test("the menu offers what makes sense now, and the help lists every command", async () => {
+  const { workspace, menus, printed, context } = setup();
+  let offered: string[] = [];
+  await pickCommand(workspace, { ...menus, search: async (_, options) => ((offered = options.map((o) => o.value)), undefined) });
+  assert.deepEqual(offered, ["/board", "/details", "/help", "/quit"]);
+  await runCommand("/help", context());
+  for (const name of ["/approve", "/reject", "/task", "/block", "/unblock", "/cancel", "/reopen", ...offered]) {
+    assert.match(printed.join("\n"), new RegExp(`\n  ${name} `));
+  }
 });
