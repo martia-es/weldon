@@ -2,9 +2,10 @@
 // Temporary line-based interface to try the agent until the Ink interface exists.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { styleText } from "node:util";
 import { listSessions, runTurn, Session } from "./agent.ts";
@@ -31,10 +32,16 @@ const USAGE = `Usage:
   weldon          start working on the project in this folder
   weldon --resume [id]  choose a past session of this folder and continue it
   weldon init     choose the methodology for this project
-  weldon setup    choose the model, API key and personal methodology`;
+  weldon setup    choose the model, API key and personal methodology
+  weldon --version, -v  print the version and exit`;
 
 const resume = process.argv[2] === "--resume";
 const subcommand = resume ? undefined : process.argv[2];
+if (subcommand === "--version" || subcommand === "-v") {
+  const pkg = JSON.parse(readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), "package.json"), "utf8"));
+  console.log(pkg.version);
+  process.exit(0);
+}
 try {
   if (subcommand === "setup" || subcommand === "init") console.log(logo());
   if (subcommand === "setup") await runSetup(terminalPrompter());
