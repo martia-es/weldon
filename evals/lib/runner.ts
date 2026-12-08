@@ -159,7 +159,7 @@ export async function runCase(
   const original = (path: string) => `${path === `src/index.${language}` ? item.code : item.files?.[path]}\n`;
   const registry = new FileTaskRegistry(root);
   const context = { methodology: DEFAULT_METHODOLOGY };
-  const workspace: Workspace = { ...localMachine(), root, registry, ...context, sessionId: "eval", baseline: new Set(), revision: () => undefined };
+  const workspace: Workspace = { ...localMachine(), root, registry, ...context, sessionId: "eval", baseline: new Set() };
   const session = new Session();
   const say = (input: string) => runTurn(input, { provider, workspace, session, instructions, signal: AbortSignal.timeout(90_000) });
   const task = () => (workspace.activeTaskId ? registry.load(workspace.activeTaskId) : undefined);

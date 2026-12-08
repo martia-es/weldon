@@ -1,6 +1,7 @@
 import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, isClosed, openQuestions, recordAnswer, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../../core/task/task.ts";
 import { activateIfFree, block, cancel, reopen, unblock } from "../../core/workflow/lifecycle.ts";
 import { transition } from "../../core/workflow/transitions.ts";
+import { revision } from "../../core/workspace.ts";
 import { always, spec, string, text, type Tool } from "./tool.ts";
 
 const createTask: Tool = {
@@ -70,10 +71,10 @@ const requestTransition: Tool = {
   allowedIn: always,
   execute({ workspace, task, args }) {
     if (!task) throw new Error("There is no active task");
-    if (workspace.isolated && task.meta.status === "todo" && args.to === "in_progress") {
+    if (workspace.worktrees && task.meta.status === "todo" && args.to === "in_progress") {
       throw new Error("Only the user starts building, from the menu (/approve)");
     }
-    const result = transition(task, text(args, "to") as Status, { methodology: workspace.methodology, revision: workspace.revision() });
+    const result = transition(task, text(args, "to") as Status, { methodology: workspace.methodology, revision: revision(workspace) });
     if (!result.ok) throw new Error(result.reasons.join("; "));
     workspace.registry.save(result.task);
     return `${task.meta.id} is now ${result.task.meta.status}`;

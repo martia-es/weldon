@@ -1,7 +1,7 @@
 // Verification and acceptance. Run by the harness for the human; none of this is a model tool.
 import { addHistory, criteria, replaceSection, sections, type Task } from "../core/task/task.ts";
 import { approve, transition, type TransitionResult } from "../core/workflow/transitions.ts";
-import type { Workspace } from "../core/workspace.ts";
+import { revision, type Workspace } from "../core/workspace.ts";
 
 export interface CheckResult {
   check: string;
@@ -26,8 +26,8 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
   // Otherwise the evidence would not describe the revision it is recorded against.
   const dirty = workspace.repository.dirtyFiles(workspace.root).filter((file) => !file.split("/").includes(".weldon"));
   if (dirty.length > 0) throw new Error(`Commit or stash these changes before verifying: ${dirty.join(", ")}`);
-  const revision = workspace.revision();
-  if (!revision) throw new Error("Verification needs a Git repository with a commit");
+  const head = revision(workspace);
+  if (!head) throw new Error("Verification needs a Git repository with a commit");
 
   const results: CheckResult[] = [];
   for (const [check, command] of Object.entries(workspace.methodology.checks)) {
@@ -36,7 +36,7 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
     });
     results.push({ check, command, passed: code === 0, output });
     const current = workspace.registry.load(id);
-    current.meta.verifications.push({ check, command, exit_code: code, revision, at: new Date().toISOString() });
+    current.meta.verifications.push({ check, command, exit_code: code, revision: head, at: new Date().toISOString() });
     workspace.registry.save(current);
   }
   return results;
@@ -58,7 +58,7 @@ export function taskDiff(workspace: Workspace, task: Task, maxLines = 300): stri
  */
 export function acceptResult(workspace: Workspace, id: string, by: string): TransitionResult {
   const task = workspace.registry.load(id);
-  const context = { methodology: workspace.methodology, revision: workspace.revision() };
+  const context = { methodology: workspace.methodology, revision: revision(workspace) };
   let body = task.body;
   if (criteria(body).some((c) => !c.checked)) {
     body = replaceSection(body, "Acceptance criteria", (sections(body).get("Acceptance criteria") ?? "").replace(/- \[ \]/g, "- [x]"));

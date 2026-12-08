@@ -2,12 +2,12 @@
 import { cancelTask, reopenTask, setBlocked } from "./transitions.ts";
 import { activate, type Workspace } from "../workspace.ts";
 
-export function block(workspace: Workspace, id: string, reason: string, unblockWhen: string): string {
+export function block(workspace: Pick<Workspace, "registry">, id: string, reason: string, unblockWhen: string): string {
   workspace.registry.save(setBlocked(workspace.registry.load(id), { reason, unblock_when: unblockWhen }));
   return `${id} is blocked`;
 }
 
-export function unblock(workspace: Workspace, id: string): string {
+export function unblock(workspace: Pick<Workspace, "registry">, id: string): string {
   const task = setBlocked(workspace.registry.load(id), null);
   workspace.registry.save(task);
   return `${id} is unblocked, in ${task.meta.status}`;
@@ -15,18 +15,18 @@ export function unblock(workspace: Workspace, id: string): string {
 
 export function cancel(workspace: Workspace, id: string, reason: string): string {
   workspace.registry.save(cancelTask(workspace.registry.load(id), reason));
-  const released = workspace.release?.(id) ?? "";
+  const released = workspace.worktrees?.release(id) ?? "";
   if (workspace.activeTaskId === id) workspace.activeTaskId = undefined;
   return `${id} is cancelled${released}`;
 }
 
-export function reopen(workspace: Workspace, id: string, reason: string): string {
+export function reopen(workspace: Pick<Workspace, "registry">, id: string, reason: string): string {
   workspace.registry.save(reopenTask(workspace.registry.load(id), reason));
   return `${id} is open again, in definition`;
 }
 
 /** Whether the session can move on to another task. */
-export function isFree(workspace: Workspace): boolean {
+export function isFree(workspace: Pick<Workspace, "registry" | "activeTaskId">): boolean {
   if (!workspace.activeTaskId) return true;
   const { status, blocked } = workspace.registry.load(workspace.activeTaskId).meta;
   return !!blocked || status === "done" || status === "cancelled";
@@ -35,6 +35,6 @@ export function isFree(workspace: Workspace): boolean {
 export function activateIfFree(workspace: Workspace, id: string): boolean {
   if (!isFree(workspace)) return false;
   activate(workspace, id);
-  workspace.sync?.();
+  workspace.worktrees?.sync();
   return true;
 }

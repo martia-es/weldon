@@ -24,7 +24,7 @@ function setup() {
   // Uncommitted work in the project must not matter to the task.
   writeFileSync(join(root, "wip.txt"), "mine");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(["wip.txt"]), revision: () => undefined };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(["wip.txt"]) };
   const task = registry.create("Añadir versión");
   workspace.activeTaskId = task.meta.id;
   return { root, git, registry, workspace, id: task.meta.id };

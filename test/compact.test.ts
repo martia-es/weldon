@@ -16,7 +16,7 @@ import { runTool } from "../src/agent/tools/index.ts";
 import type { Workspace } from "../src/core/workspace.ts";
 
 function workspaceAt(root: string): Workspace {
-  return { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
+  return { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
 }
 
 test("a long conversation is summarized for the model and kept whole on disk", async () => {

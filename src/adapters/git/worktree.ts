@@ -34,7 +34,6 @@ function branchName(task: Task): string {
 export function isolation(workspace: Workspace, main: string, mode: "pr" | "local"): Isolation {
   const projectBaseline = workspace.baseline;
   const baselines = new Map<string, Set<string>>();
-  workspace.isolated = true;
 
   const attach = (task: Task) => {
     const { tree, folder } = locate(main, task.meta.id);
@@ -75,8 +74,7 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
     git(main, "worktree", "remove", "--force", tree);
     return "\nRemoved the worktree.";
   };
-  workspace.sync = sync;
-  workspace.release = release;
+  workspace.worktrees = { sync, release };
 
   return {
     sync,

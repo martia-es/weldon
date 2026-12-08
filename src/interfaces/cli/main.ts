@@ -14,7 +14,7 @@ import { userSettings } from "../../adapters/storage/user-settings.ts";
 import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
 import { loadProvider, piCatalog } from "../../adapters/model/pi-ai.ts";
 import { Session } from "../../agent/session.ts";
-import type { Workspace } from "../../core/workspace.ts";
+import { revision, type Workspace } from "../../core/workspace.ts";
 import type { FlowDeps } from "../../application/flow.ts";
 import { runInit } from "../../application/init.ts";
 import { runSetup } from "../../application/setup.ts";
@@ -74,8 +74,6 @@ const workspace: Workspace = {
   sessionId,
   baseline: new Set(machine.repository.dirtyFiles(root)),
   confirm,
-  // `workspace.root` moves to the task's worktree.
-  revision: () => workspace.repository.head(workspace.root),
 };
 const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
 // Back to the unfinished task this session was working on.
@@ -84,7 +82,7 @@ const terminal = openTerminal();
 
 const delivery = workspace.methodology.delivery ?? "pr";
 // Without a commit there is nothing to branch from.
-const trees = delivery !== "none" && workspace.revision() ? isolation(workspace, root, delivery) : undefined;
+const trees = delivery !== "none" && revision(workspace) ? isolation(workspace, root, delivery) : undefined;
 
 const log: string[] = [];
 const flow: FlowDeps = {

@@ -19,7 +19,7 @@ function setup(...answers: string[]) {
   git("add", "-A");
   git("commit", "-qm", "start");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(), revision: () => git("rev-parse", "HEAD") };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set() };
   const task = registry.create("Greet");
   task.meta.status = "definition";
   for (const [title, content] of [["Problem", "p"], ["Expected outcome", "o"], ["Scope", "s"], ["Acceptance criteria", "- [ ] greets"], ["Files", "- app.txt"], ["Verification plan", "v"]] as const) {

@@ -33,7 +33,6 @@ function setup(command: string) {
     ...localMachine(),
     root, registry, sessionId: "s1", baseline: new Set(),
     methodology: { ...DEFAULT_METHODOLOGY, checks: { test: command } },
-    revision: () => git("rev-parse", "HEAD"),
   };
   return { root, git, registry, workspace };
 }

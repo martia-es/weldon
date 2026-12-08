@@ -47,6 +47,13 @@ export interface ProjectFiles {
   edit(root: string, path: string, oldText: string, newText: string, allowed: string[]): string;
 }
 
+/** The machine Weldon runs on. */
+export interface Machine {
+  runner: CommandRunner;
+  repository: Repository;
+  files: ProjectFiles;
+}
+
 export interface Isolation {
   /** Points the workspace at the worktree of the active task, or back at the project. */
   sync(): void;

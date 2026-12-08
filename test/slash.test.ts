@@ -13,7 +13,7 @@ import type { Menus } from "../src/interfaces/cli/ui/terminal.ts";
 
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), revision: () => undefined };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
   const printed: string[] = [];
   const noted: unknown[] = [];
   const menus: Menus = {
