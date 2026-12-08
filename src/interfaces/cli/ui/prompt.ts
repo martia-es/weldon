@@ -1,21 +1,10 @@
-// Questions for the setup and init wizards. An interface, so tests can script the answers.
+// The setup and init questions, asked in the terminal.
 import * as clack from "@clack/prompts";
 
 import type { Option } from "../../../application/flow.ts";
+import type { Prompter } from "../../../application/prompter.ts";
 
 export type { Option };
-
-export interface Prompter {
-  say(text: string): void;
-  /** Pick one. The first option is preselected. */
-  choose<T>(question: string, options: Option<T>[]): Promise<T>;
-  /** Tick any number. All options start ticked. */
-  checklist<T>(question: string, options: Option<T>[]): Promise<T[]>;
-  input(question: string, fallback?: string): Promise<string>;
-  confirm(question: string, fallback?: boolean): Promise<boolean>;
-  /** Typed characters are masked. */
-  secret(question: string): Promise<string>;
-}
 
 async function answered<T>(pending: Promise<T | symbol>): Promise<T> {
   const answer = await pending;

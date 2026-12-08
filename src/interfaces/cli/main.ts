@@ -9,15 +9,17 @@ import { isolation } from "../../adapters/git/worktree.ts";
 import { localMachine } from "../../adapters/local.ts";
 import { loadMethodology } from "../../adapters/storage/methodology-file.ts";
 import { listSessions, sessionFile } from "../../adapters/storage/session-files.ts";
+import { projectSetup } from "../../adapters/storage/project-setup.ts";
+import { userSettings } from "../../adapters/storage/user-settings.ts";
 import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
-import { loadProvider } from "../../adapters/model/pi-ai.ts";
+import { loadProvider, piCatalog } from "../../adapters/model/pi-ai.ts";
 import { Session } from "../../agent/session.ts";
 import type { Workspace } from "../../core/workspace.ts";
 import type { FlowDeps } from "../../application/flow.ts";
+import { runInit } from "../../application/init.ts";
+import { runSetup } from "../../application/setup.ts";
 import { runChecks } from "../../application/verify.ts";
-import { runInit } from "./commands/init.ts";
 import { chooseSession } from "./commands/resume.ts";
-import { runSetup } from "./commands/setup.ts";
 import { showTurn } from "./turn.ts";
 import { repl } from "./repl.ts";
 import { logo, welcome } from "./ui/banner.ts";
@@ -26,6 +28,7 @@ import { history } from "./ui/render.ts";
 import { openTerminal } from "./ui/terminal.ts";
 
 const root = process.cwd();
+const setup = () => runSetup(terminalPrompter(), userSettings(), piCatalog());
 const USAGE = `Usage:
   weldon          start working on the project in this folder
   weldon --resume [id]  choose a past session of this folder and continue it
@@ -42,13 +45,13 @@ if (subcommand === "--version" || subcommand === "-v") {
 }
 try {
   if (subcommand === "setup" || subcommand === "init") console.log(logo());
-  if (subcommand === "setup") await runSetup(terminalPrompter());
-  else if (subcommand === "init") await runInit(terminalPrompter(), root);
+  if (subcommand === "setup") await setup();
+  else if (subcommand === "init") await runInit(terminalPrompter(), projectSetup(root));
   else if (subcommand) console.log(USAGE);
   // First run: configure before anything else.
   else if (process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"))) {
     console.log(logo());
-    await runSetup(terminalPrompter());
+    await setup();
     process.exit(0);
   }
 } catch (error) {

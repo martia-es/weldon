@@ -1,14 +1,22 @@
 // `weldon init`: gives a project its own methodology file.
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-import { stringify } from "yaml";
-import { DEFAULT_METHODOLOGY, parseMethodology, type Condition, type Delivery, type Gates, type Methodology } from "../../../core/workflow/methodology.ts";
-import type { Prompter } from "../ui/prompt.ts";
+import { DEFAULT_METHODOLOGY, parseMethodology, serializeMethodology, type Condition, type Delivery, type Gates, type Methodology } from "../core/workflow/methodology.ts";
+import type { Prompter } from "./prompter.ts";
 
-export function serializeMethodology({ checks, gates, types, guidance, delivery, setup }: Methodology): string {
-  return `---\n${stringify({ delivery, setup, checks, gates, types })}---\n${guidance}\n`;
+/** Port: the project being set up. */
+export interface ProjectSetup {
+  root: string;
+  /** The home folder is not a project. */
+  isHome: boolean;
+  /** Where each methodology lives, to tell the user. */
+  paths: { project: string; personal: string };
+  hasMethodology(): boolean;
+  personalMethodology(): string | undefined;
+  writeMethodology(content: string): void;
+  /** A file of the project, if it can be read. */
+  read(name: string): string | undefined;
+  ignoresWeldon(): boolean;
+  ignoreWeldon(): void;
+  hasCommit(): boolean;
 }
 
 // Only these can be turned off. Without a file list any file may be edited, and without
@@ -40,9 +48,9 @@ export async function buildMethodology(prompt: Prompter): Promise<Methodology> {
 }
 
 /** Check commands the project already declares. */
-export function detectChecks(root: string): Record<string, string> {
+export function detectChecks(project: ProjectSetup): Record<string, string> {
   try {
-    const { scripts = {} } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    const { scripts = {} } = JSON.parse(project.read("package.json") ?? "{}");
     const found = ["typecheck", "lint", "test"].filter((name) => scripts[name] && !scripts[name].includes("no test specified"));
     return Object.fromEntries(found.map((name) => [name, `npm run ${name}`]));
   } catch {
@@ -50,9 +58,9 @@ export function detectChecks(root: string): Record<string, string> {
   }
 }
 
-async function askChecks(prompt: Prompter, root: string): Promise<Record<string, string>> {
+async function askChecks(prompt: Prompter, project: ProjectSetup): Promise<Record<string, string>> {
   prompt.say("\nChecks are commands Weldon runs before you accept a result. A failing check blocks Done.");
-  const found = Object.entries(detectChecks(root));
+  const found = Object.entries(detectChecks(project));
   const checks: Record<string, string> = Object.fromEntries(
     found.length ? await prompt.checklist("Which of these project commands should be checks?", found.map((entry) => ({ value: entry, label: entry[1] }))) : [],
   );
@@ -74,55 +82,37 @@ const INSTALL: [string, string][] = [
   ["uv.lock", "uv sync"],
 ];
 
-async function askDelivery(prompt: Prompter, root: string): Promise<Pick<Methodology, "delivery" | "setup">> {
+async function askDelivery(prompt: Prompter, project: ProjectSetup): Promise<Pick<Methodology, "delivery" | "setup">> {
   const delivery = await prompt.choose<Delivery>("How should each task be built and delivered?", [
     { value: "pr", label: "Own worktree, then push and open a PR", hint: "needs a Git remote and the gh CLI" },
     { value: "local", label: "Own worktree, keep the branch", hint: "you merge it yourself" },
     { value: "none", label: "In this folder", hint: "no branch; uncommitted work of yours can block commits" },
   ]);
-  const install = INSTALL.find(([lock]) => existsSync(join(root, lock)))?.[1];
+  const install = INSTALL.find(([lock]) => project.read(lock) !== undefined)?.[1];
   const prepare = delivery !== "none" && install && (await prompt.confirm(`A new worktree has no dependencies. Run "${install}" in each one?`));
   return { delivery, ...(prepare ? { setup: install } : {}) };
 }
 
-function ignoresWeldon(root: string): boolean {
-  try {
-    execFileSync("git", ["check-ignore", "-q", ".weldon/tasks"], { cwd: root, stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function hasCommit(root: string): boolean {
-  try {
-    execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function runInit(prompt: Prompter, root: string, home = homedir()): Promise<void> {
+export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<void> {
   // There, the project file would be the personal one.
-  if (resolve(root) === resolve(home)) throw new Error("Run weldon init inside a project folder, not your home folder");
-  const target = join(root, ".weldon", "methodology.md");
-  prompt.say(`Setting up Weldon in ${root}`);
-  if (existsSync(target) && !(await prompt.confirm(`\n${target} already exists. Replace it?`, false))) {
+  if (project.isHome) throw new Error("Run weldon init inside a project folder, not your home folder");
+  const { project: target, personal } = project.paths;
+  prompt.say(`Setting up Weldon in ${project.root}`);
+  if (project.hasMethodology() && !(await prompt.confirm(`\n${target} already exists. Replace it?`, false))) {
     prompt.say("Nothing changed.");
     return;
   }
 
-  const personal = join(home, ".weldon", "methodology.md");
+  const saved = project.personalMethodology();
   const options = [
     { value: "default", label: "Weldon default", hint: "Full definition, your approval before coding and before Done. Good starting point." },
-    ...(existsSync(personal) ? [{ value: "personal", label: "Your personal methodology", hint: `Copied from ${personal}` }] : []),
+    ...(saved !== undefined ? [{ value: "personal", label: "Your personal methodology", hint: `Copied from ${personal}` }] : []),
     { value: "new", label: "Create a new one", hint: "Answer a few yes/no questions." },
   ];
-  if (!existsSync(personal)) prompt.say(`\nYou have no personal methodology yet. "weldon setup" can create one.`);
+  if (saved === undefined) prompt.say(`\nYou have no personal methodology yet. "weldon setup" can create one.`);
   const source = await prompt.choose("Which methodology should this project use?", options);
 
-  const copied = source === "personal" ? readFileSync(personal, "utf8") : undefined;
+  const copied = source === "personal" ? saved : undefined;
   const methodology =
     copied !== undefined ? parseMethodology(copied, personal) : source === "new" ? await buildMethodology(prompt) : DEFAULT_METHODOLOGY;
   const needsChecks = Object.values({ base: { gates: methodology.gates }, ...methodology.types }).some((t) =>
@@ -130,24 +120,19 @@ export async function runInit(prompt: Prompter, root: string, home = homedir()):
   );
   const declared = Object.keys(methodology.checks).length > 0;
   if (declared) prompt.say(`\nChecks already defined: ${Object.values(methodology.checks).join(", ")}`);
-  const checks = !declared && needsChecks ? await askChecks(prompt, root) : methodology.checks;
-  const delivery = methodology.delivery ? {} : await askDelivery(prompt, root);
+  const checks = !declared && needsChecks ? await askChecks(prompt, project) : methodology.checks;
+  const delivery = methodology.delivery ? {} : await askDelivery(prompt, project);
   // An untouched copy keeps the comments of the personal file.
   const untouched = checks === methodology.checks && methodology.delivery;
   const content = copied !== undefined && untouched ? copied : serializeMethodology({ ...methodology, ...delivery, checks });
 
-  mkdirSync(join(root, ".weldon"), { recursive: true });
-  writeFileSync(target, content);
+  project.writeMethodology(content);
   prompt.say(`\nWrote ${target}. Edit it at any time.`);
 
-  if (!ignoresWeldon(root)) {
+  if (!project.ignoresWeldon()) {
     prompt.say("\n.weldon/ holds the methodology and your tasks.");
-    if (await prompt.confirm("Keep it out of Git (add it to .gitignore)?")) {
-      const path = join(root, ".gitignore");
-      const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-      writeFileSync(path, `${current}${current && !current.endsWith("\n") ? "\n" : ""}.weldon/\n`);
-    }
+    if (await prompt.confirm("Keep it out of Git (add it to .gitignore)?")) project.ignoreWeldon();
   }
-  if (!hasCommit(root)) prompt.say('\nWeldon needs a Git repository with a commit: git init && git commit --allow-empty -m "Initial commit"');
+  if (!project.hasCommit()) prompt.say('\nWeldon needs a Git repository with a commit: git init && git commit --allow-empty -m "Initial commit"');
   prompt.say('\nDone. Run "weldon" and describe what you need.');
 }

@@ -181,12 +181,12 @@ Results are written to `evals/results/`, which is not versioned.
 | `src/core/task/` | Task format and the storage port. |
 | `src/core/workflow/` | Gates and state changes. |
 | `src/core/ports.ts` | Ports for files, Git, commands and worktrees. |
-| `src/application/` | Approval flow, commands, commits and checks. |
+| `src/application/` | Approval flow, commits, checks, and the setup and init wizards. |
 | `src/adapters/` | Git, sandbox and file access. |
 | `src/interfaces/cli/main.ts` | Entry point: subcommands and wiring. |
 | `src/interfaces/cli/repl.ts` | Line interface loop. |
 | `src/interfaces/cli/guide.ts` | Help and next-step texts. |
-| `src/interfaces/cli/commands/` | Setup and init wizards, and the `/` commands. |
+| `src/interfaces/cli/commands/` | The `/` commands and `--resume`. |
 | `src/interfaces/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |
 | `test/` | Tests. |

@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { splitFrontmatter } from "../task/frontmatter.ts";
 import { STATUSES, type Status, type TaskType } from "../task/task.ts";
 
@@ -72,4 +72,8 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
     ...(delivery ? { delivery } : {}),
     ...(setup ? { setup } : {}),
   };
+}
+
+export function serializeMethodology({ checks, gates, types, guidance, delivery, setup }: Methodology): string {
+  return `---\n${stringify({ delivery, setup, checks, gates, types })}---\n${guidance}\n`;
 }

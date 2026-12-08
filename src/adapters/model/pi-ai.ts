@@ -7,6 +7,7 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { parse } from "yaml";
 import type { ModelProvider } from "../../agent/model.ts";
+import type { ModelCatalog } from "../../application/setup.ts";
 
 export function piProvider(models: Models, model: Model<string>): ModelProvider {
   return {
@@ -27,10 +28,10 @@ interface Config {
   providers?: Record<string, { base_url: string; api_key_env?: string; context_window?: number; max_tokens?: number }>;
 }
 
-export const catalogModels = (providerId: string) => builtinModels().getModels(providerId as Parameters<ReturnType<typeof builtinModels>["getModels"]>[0]);
+const catalogModels = (providerId: string) => builtinModels().getModels(providerId as Parameters<ReturnType<typeof builtinModels>["getModels"]>[0]);
 
 /** Sends one tiny request with the saved configuration. Returns the error, if any. */
-export async function testModel(home = homedir()): Promise<string | undefined> {
+async function testModel(home = homedir()): Promise<string | undefined> {
   try {
     const { provider } = loadProvider(home);
     const request = { system: "Reply with OK.", messages: [{ role: "user" as const, content: "OK?", timestamp: Date.now() }], tools: [], signal: AbortSignal.timeout(30_000) };
@@ -89,3 +90,5 @@ export function loadProvider(home = homedir()): { provider: ModelProvider; name:
   if (!model) throw new Error(`Unknown model: ${name}`);
   return { provider: piProvider(models, model), name };
 }
+
+export const piCatalog = (home = homedir()): ModelCatalog => ({ models: catalogModels, test: () => testModel(home) });
