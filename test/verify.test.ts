@@ -4,12 +4,13 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { hasSandbox } from "../src/sandbox.ts";
-import { replaceSection } from "../src/task.ts";
-import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/verify.ts";
-import type { Workspace } from "../src/workspace.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
+import { hasSandbox } from "../src/adapters/sandbox/sandbox.ts";
+import { replaceSection } from "../src/core/task/task.ts";
+import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/verify.ts";
+import type { Workspace } from "../src/core/workspace.ts";
 
 function setup(command: string) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -22,16 +23,16 @@ function setup(command: string) {
   writeFileSync(join(root, ".gitignore"), ".weldon/\n");
   git("add", "-A");
   git("commit", "-qm", "Add greeting");
-  const registry = new TaskRegistry(root);
+  const registry = new FileTaskRegistry(root);
   const task = registry.create("Greeting");
   task.meta.status = "verify";
   task.meta.commits = [git("rev-parse", "HEAD")];
   task.body = replaceSection(task.body, "Acceptance criteria", "- [ ] Says hello.");
   registry.save(task);
   const workspace: Workspace = {
+    ...localMachine(),
     root, registry, sessionId: "s1", baseline: new Set(),
     methodology: { ...DEFAULT_METHODOLOGY, checks: { test: command } },
-    revision: () => git("rev-parse", "HEAD"),
   };
   return { root, git, registry, workspace };
 }

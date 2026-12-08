@@ -6,6 +6,18 @@ The first-release technical decisions are agreed in [design](design): TypeScript
 
 The agreement is to build an independent harness. Libraries may be reused for model communication while keeping control over methodology and work records within Weldon.
 
+## Code layout: ports and adapters
+
+| Folder | Holds | May depend on |
+| --- | --- | --- |
+| `src/core/` | Tasks, methodology and gates, and the ports for the machine. | Nothing outside it. |
+| `src/application/` | Use cases: approval flow, commits, checks, setup and init. | `core` |
+| `src/agent/` | Conversation, agent loop, tools, and the model and session ports. | `core`, `application` |
+| `src/adapters/` | Implementations of the ports: disk, Git, sandbox, model. | Everything above |
+| `src/interfaces/cli/` | The terminal; `main.ts` builds the adapters and wires them. | Everything |
+
+Follow SOLID as far as practical. A new need from outside is first a port (an interface where it is used), then an adapter. `test/architecture.test.ts` fails when `core`, `application` or `agent` import an adapter, the interface, or the filesystem.
+
 ## Proposed responsibilities
 
 | Component | Responsibility |

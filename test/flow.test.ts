@@ -4,11 +4,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { advance } from "../src/flow.ts";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { openQuestions, replaceSection } from "../src/task.ts";
-import type { Workspace } from "../src/workspace.ts";
+import { advance } from "../src/application/flow.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
+import { openQuestions, replaceSection } from "../src/core/task/task.ts";
+import type { Workspace } from "../src/core/workspace.ts";
 
 function setup(...answers: string[]) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -17,8 +18,8 @@ function setup(...answers: string[]) {
   writeFileSync(join(root, ".gitignore"), ".weldon/\n");
   git("add", "-A");
   git("commit", "-qm", "start");
-  const registry = new TaskRegistry(root);
-  const workspace: Workspace = { root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(), revision: () => git("rev-parse", "HEAD") };
+  const registry = new FileTaskRegistry(root);
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set() };
   const task = registry.create("Greet");
   task.meta.status = "definition";
   for (const [title, content] of [["Problem", "p"], ["Expected outcome", "o"], ["Scope", "s"], ["Acceptance criteria", "- [ ] greets"], ["Files", "- app.txt"], ["Verification plan", "v"]] as const) {
@@ -33,6 +34,7 @@ function setup(...answers: string[]) {
     by: "me",
     ui: {
       print() {},
+      wrap: (text: string) => text,
       choose: async <T>(question: string) => (asked.push(question), answers.shift() as T | undefined),
       input: async () => answers.shift(),
     },

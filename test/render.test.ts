@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reply, wrap } from "../src/render.ts";
+import { reply, wrap } from "../src/interfaces/cli/ui/render.ts";
 
 test("wraps with a hanging indent", () => {
   assert.equal(wrap("- one two three four", 12), "  - one two\n    three\n    four");

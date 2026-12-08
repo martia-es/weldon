@@ -1,0 +1,105 @@
+#!/usr/bin/env -S node --experimental-strip-types
+// Temporary line-based interface to try the agent until the Ink interface exists.
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isolation } from "../../adapters/git/worktree.ts";
+import { localMachine } from "../../adapters/local.ts";
+import { loadMethodology } from "../../adapters/storage/methodology-file.ts";
+import { listSessions, sessionFile } from "../../adapters/storage/session-files.ts";
+import { projectSetup } from "../../adapters/storage/project-setup.ts";
+import { userSettings } from "../../adapters/storage/user-settings.ts";
+import { FileTaskRegistry } from "../../adapters/storage/task-files.ts";
+import { loadProvider, piCatalog } from "../../adapters/model/pi-ai.ts";
+import { Session } from "../../agent/session.ts";
+import { revision, type Workspace } from "../../core/workspace.ts";
+import type { FlowDeps } from "../../application/flow.ts";
+import { runInit } from "../../application/init.ts";
+import { runSetup } from "../../application/setup.ts";
+import { runChecks } from "../../application/verify.ts";
+import { chooseSession } from "./commands/resume.ts";
+import { showTurn } from "./turn.ts";
+import { repl } from "./repl.ts";
+import { logo, welcome } from "./ui/banner.ts";
+import { terminalPrompter } from "./ui/prompt.ts";
+import { history } from "./ui/render.ts";
+import { openTerminal } from "./ui/terminal.ts";
+
+const root = process.cwd();
+const setup = () => runSetup(terminalPrompter(), userSettings(), piCatalog());
+const USAGE = `Usage:
+  weldon          start working on the project in this folder
+  weldon --resume [id]  choose a past session of this folder and continue it
+  weldon init     choose the methodology for this project
+  weldon setup    choose the model, API key and personal methodology
+  weldon --version, -v  print the version and exit`;
+
+const resume = process.argv[2] === "--resume";
+const subcommand = resume ? undefined : process.argv[2];
+if (subcommand === "--version" || subcommand === "-v") {
+  const pkg = JSON.parse(readFileSync(join(fileURLToPath(new URL("../../..", import.meta.url)), "package.json"), "utf8"));
+  console.log(pkg.version);
+  process.exit(0);
+}
+try {
+  if (subcommand === "setup" || subcommand === "init") console.log(logo());
+  if (subcommand === "setup") await setup();
+  else if (subcommand === "init") await runInit(terminalPrompter(), projectSetup(root));
+  else if (subcommand) console.log(USAGE);
+  // First run: configure before anything else.
+  else if (process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"))) {
+    console.log(logo());
+    await setup();
+    process.exit(0);
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
+if (subcommand) process.exit(["setup", "init", "help", "--help", "-h"].includes(subcommand) ? 0 : 1);
+
+// From here on, only wiring: build each piece and hand it to whoever uses it.
+const { provider, name } = loadProvider();
+const sessions = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
+const sessionId = resume ? await chooseSession(listSessions(sessions), process.argv[3]) : randomUUID().slice(0, 8);
+const confirm = (question: string) => terminal.confirm(question);
+const machine = localMachine(confirm);
+const workspace: Workspace = {
+  ...machine,
+  root,
+  registry: new FileTaskRegistry(root),
+  methodology: loadMethodology(root),
+  sessionId,
+  baseline: new Set(machine.repository.dirtyFiles(root)),
+  confirm,
+};
+const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
+// Back to the unfinished task this session was working on.
+if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
+const terminal = openTerminal();
+
+const delivery = workspace.methodology.delivery ?? "pr";
+// Without a commit there is nothing to branch from.
+const trees = delivery !== "none" && revision(workspace) ? isolation(workspace, root, delivery) : undefined;
+
+const log: string[] = [];
+const flow: FlowDeps = {
+  trees,
+  workspace,
+  ui: terminal,
+  by: userInfo().username,
+  turn: (message) =>
+    terminal.cancellable(async (signal) => {
+      trees?.sync();
+      await showTurn(message, { provider, workspace, session, signal }, log);
+      return !signal.aborted;
+    }),
+  checks: (id) => terminal.cancellable((signal) => (trees?.sync(), runChecks(workspace, id, signal))),
+};
+
+console.log(welcome(name, root));
+if (resume) console.log(`\n${history(session.messages)}`);
+await repl({ flow, session, terminal, log });
+terminal.close();

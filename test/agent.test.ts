@@ -5,16 +5,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn, Session } from "../src/agent.ts";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { piProvider } from "../src/provider.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { runTool } from "../src/tools/index.ts";
-import type { Workspace } from "../src/workspace.ts";
+import { runTurn } from "../src/agent/loop.ts";
+import { Session } from "../src/agent/session.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { piProvider } from "../src/adapters/model/pi-ai.ts";
+import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
+import { localMachine } from "../src/adapters/local.ts";
+import { runTool } from "../src/agent/tools/index.ts";
+import type { Workspace } from "../src/core/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { root, registry: new TaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", revision: () => undefined, baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);

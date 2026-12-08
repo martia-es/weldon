@@ -1,5 +1,5 @@
-import { INSTRUCTIONS } from "../src/agent.ts";
-import { CASES } from "./cases.ts";
+import { INSTRUCTIONS } from "../src/agent/loop.ts";
+import { CASES } from "./dataset/cases.ts";
 
 // Read by optimize.py.
 if (process.argv.includes("--json")) {
