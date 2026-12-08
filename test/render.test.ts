@@ -30,6 +30,6 @@ test("while a tool runs, the screen says which one", () => {
   const out = { isTTY: true, write: (chunk: string) => ((screen += chunk), true) } as NodeJS.WriteStream;
   const answer = reply([], out);
   answer.toolStart("bash", { command: "npm test" });
-  assert.match(stripVTControlCharacters(screen), /Running: npm test · 0s · Ctrl\+C to stop/);
+  assert.match(stripVTControlCharacters(screen), /Running: npm test · 0s · Esc to stop/);
   answer.finish();
 });

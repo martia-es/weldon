@@ -1,5 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
-// Temporary line-based interface to try the agent until the Ink interface exists.
+// Entry point of the terminal interface.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";

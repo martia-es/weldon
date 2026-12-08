@@ -1,12 +1,13 @@
 // The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
 import { notice, type Session } from "../../../../application/agent/session.ts";
 import { advance, reject, type FlowDeps } from "../../../../application/flow.ts";
-import { isClosed, serializeTask, type Task } from "../../../../domain/task/task.ts";
+import { isClosed, type Task } from "../../../../domain/task/task.ts";
 import { block, cancel, reopen, unblock } from "../../../../application/lifecycle.ts";
 import { activate, activeTask, type Workspace } from "../../../../application/workspace.ts";
 import type { ActiveModel } from "../../../../ports/model.ts";
 import { INTRO } from "../guide.ts";
 import type { Menus } from "../ui/terminal.ts";
+import { boardText, taskText } from "../ui/views.ts";
 
 export interface CommandContext {
   flow: FlowDeps;
@@ -90,7 +91,7 @@ const COMMANDS: Command[] = [
     ask: whichTask("open"),
     async run({ flow }, { argument }) {
       activate(flow.workspace, argument ?? "");
-      flow.ui.print(serializeTask(activeTask(flow.workspace)!));
+      flow.ui.print(taskText(activeTask(flow.workspace)!, flow.workspace.methodology));
       await advance(flow);
     },
   },
@@ -153,10 +154,27 @@ const COMMANDS: Command[] = [
     name: "/board",
     featured: true,
     summary: "list tasks",
-    run({ flow }) {
-      const tasks = flow.workspace.registry.list();
+    async run({ flow }) {
+      const { registry, methodology } = flow.workspace;
+      const tasks = registry.list();
       if (tasks.length === 0) return flow.ui.print("No tasks yet");
-      for (const { meta } of tasks) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
+      const menus = flow.ui as Menus;
+      if (!menus.board) return flow.ui.print(boardText(tasks));
+      const choice = await menus.board(tasks, methodology);
+      if (!choice) return;
+      activate(flow.workspace, choice.id);
+      // "approve" brings up the decision; the menu is still the only way to approve.
+      if (choice.action === "approve") await advance(flow);
+      return "repeat-hint";
+    },
+  },
+  {
+    name: "/done",
+    summary: "list finished and cancelled tasks",
+    offered: ({ closed }) => closed.length > 0,
+    run({ flow }) {
+      const closed = flow.workspace.registry.list(true).filter((t) => isClosed(t.meta.status));
+      flow.ui.print(closed.map(({ meta }) => `${meta.id}  ${meta.status.padEnd(10)}${meta.title}`).join("\n") || "Nothing finished yet");
     },
   },
   {
@@ -202,7 +220,7 @@ function help(): string {
 Type / to pick a command, or write it:
 ${list.join("\n")}
 
-Ctrl+C stops a reply. Ctrl+O also expands the steps the agent took.`;
+Esc or Ctrl+C stop a reply. Ctrl+O also expands the steps the agent took.`;
 }
 
 /** `input` is a trimmed line starting with "/". */

@@ -3,18 +3,26 @@ import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
 import type { FlowUI } from "../../../../ports/flow-ui.ts";
 import type { Option } from "./prompt.ts";
-import { holdActivity, wrap } from "./render.ts";
+import { holdActivity, userLine, wrap } from "./render.ts";
+import { colorDiff } from "./views.ts";
+import { mount } from "./ink/mount.ts";
+import { inputView, type InputOptions } from "./ink/input.ts";
+import { boardView, type BoardChoice } from "./ink/board.ts";
+import type { Task } from "../../../../domain/task/task.ts";
+import type { Methodology } from "../../../../domain/workflow/methodology.ts";
 
 export interface Menus extends FlowUI {
   /** Like `choose`, filtering as the user types. */
   search(question: string, options: Option<string>[]): Promise<string | undefined>;
+  /** The navigable board. Absent without a terminal. */
+  board?(tasks: Task[], methodology: Methodology): Promise<BoardChoice>;
 }
 
 export interface Terminal extends Menus {
-  /** Replaced after every menu, so do not keep a reference to it. */
-  readonly reader: Interface;
+  /** The next line the user writes. */
+  ask(options: Omit<InputOptions, "history">): Promise<string>;
   confirm(question: string): Promise<boolean>;
-  /** Runs `work` so that Ctrl+C stops it instead of exiting. */
+  /** Runs `work` so that Esc or Ctrl+C stop it instead of exiting. */
   cancellable<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
   close(): void;
 }
@@ -37,6 +45,8 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
     return next;
   }
   let reader = open();
+  const history: string[] = [];
+  const interactive = !!(process.stdin.isTTY && process.stdout.isTTY);
 
   /** Menus need the keyboard to themselves, so the line reader is closed meanwhile. */
   async function menu<T>(show: () => Promise<T | symbol>): Promise<T | undefined> {
@@ -51,9 +61,22 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
   }
 
   return {
-    get reader() {
-      return reader;
+    async ask(options) {
+      if (!interactive) return reader.question(`\n${options.status} > `);
+      const text = await menu<string | undefined>(() => mount(inputView({ ...options, history })));
+      if (text === undefined) {
+        quit();
+        // Nothing else must happen while leaving.
+        return new Promise<never>(() => {});
+      }
+      if (text && text !== "/") {
+        history.push(text);
+        console.log(`\n${userLine(text)}`);
+      }
+      return text;
     },
+    board: interactive ? (tasks, methodology) => menu<BoardChoice>(() => mount(boardView(tasks, methodology))) : undefined,
+    diff: (text) => console.log(colorDiff(text)),
     print: (text) => console.log(text),
     wrap: (text) => wrap(text),
     // Without a terminal there is nobody to choose.
@@ -72,10 +95,13 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
       }
     },
     async cancellable(work) {
-      running = new AbortController();
+      const controller = (running = new AbortController());
+      const onKey = (_: string, key?: { name?: string }) => key?.name === "escape" && controller.abort();
+      process.stdin.on("keypress", onKey);
       try {
-        return await work(running.signal);
+        return await work(controller.signal);
       } finally {
+        process.stdin.off("keypress", onKey);
         running = undefined;
       }
     },

@@ -137,7 +137,8 @@ async function acceptOrReject(deps: FlowDeps, id: string): Promise<boolean> {
   const current = workspace.registry.load(id);
   const diff = taskDiff(workspace, current);
   const full = taskDiff(workspace, current, Infinity);
-  ui.print(diff);
+  const show = (text: string) => (ui.diff ? ui.diff(text) : ui.print(text));
+  show(diff);
   ui.print(`Acceptance criteria:\n${criteria(current.body).map((c) => `  - ${c.text}`).join("\n")}`);
   let choice: string | undefined;
   do {
@@ -147,7 +148,7 @@ async function acceptOrReject(deps: FlowDeps, id: string): Promise<boolean> {
       ...(diff === full ? [] : [{ value: "full", label: "Show all the changes", hint: "part of them is hidden" }]),
       { value: "later", label: "Decide later" },
     ]);
-    if (choice === "full") ui.print(full);
+    if (choice === "full") show(full);
   } while (choice === "full");
   if (choice === "accept") accept(deps, id);
   if (choice !== "reject") return false;

@@ -91,7 +91,7 @@ export function activityLine(out: NodeJS.WriteStream = process.stdout) {
     if (held) return;
     const seconds = Math.floor((Date.now() - since) / 1000);
     const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-    const tail = ` · ${time} · Ctrl+C to stop`;
+    const tail = ` · ${time} · Esc to stop`;
     const text = label.slice(0, Math.max(10, width() - tail.length - 3));
     out.write(`\r\x1b[2K${styleText("magenta", FRAMES[frame++ % FRAMES.length]!)} ${text}${styleText("gray", tail)}`);
   };

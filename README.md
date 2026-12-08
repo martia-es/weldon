@@ -26,7 +26,6 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 
 **Not implemented yet**
 
-- The terminal interface designed with Ink; the current one is a temporary line interface.
 - Goals and requirements as records of their own.
 - MCP tools, and a sandbox for Linux (there, each command asks for confirmation).
 
@@ -82,7 +81,7 @@ A full journey:
 2. When the definition is ready, choose **Approve and build**. The agent edits, commits and moves the task to Verify.
 3. Weldon runs the checks, shows the diff and asks you to **Accept** (Done) or **Reject** with a reason.
 
-Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/block <reason>`, `/unblock [id]`, `/cancel <reason>`, `/reopen <id>`, `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
+Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/block <reason>`, `/unblock [id]`, `/cancel <reason>`, `/reopen <id>`, `/help`, `/board` (move with the arrows, Enter opens a task), `/done`, `/task T-0001`, `/quit`. Esc or Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
 
 ### Worktrees and delivery
 

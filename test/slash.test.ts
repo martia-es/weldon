@@ -85,7 +85,8 @@ test("/board says so when there are no tasks, and lists them otherwise", async (
   printed.length = 0;
   await runCommand("/board", context());
   assert.equal(printed.length, 1);
-  assert.match(printed[0], new RegExp(`^${id}  `));
+  assert.match(printed[0]!, /BACKLOG \(1\)/);
+  assert.match(printed[0]!, new RegExp(`${id}.*Login`));
   assert.ok(!printed.join("\n").includes("No tasks yet"));
 });
 

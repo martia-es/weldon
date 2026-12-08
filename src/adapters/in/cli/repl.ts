@@ -5,7 +5,6 @@ import { activeTask } from "../../../application/workspace.ts";
 import { pickCommand, runCommand, type CommandContext } from "./commands/slash.ts";
 import { advance } from "../../../application/flow.ts";
 import { nextStep, placeholder, spent } from "./guide.ts";
-import { boxedQuestion } from "./ui/input-box.ts";
 import type { Terminal } from "./ui/terminal.ts";
 
 export interface ReplDeps extends Pick<CommandContext, "flow" | "model"> {
@@ -27,7 +26,7 @@ export async function repl({ flow, session, model, terminal, log }: ReplDeps): P
     const where = task ? `${task.meta.id} · ${task.meta.status}` : "no task";
     // The provider is left out to fit narrow terminals.
     const status = `${where} · /help · ${model.name.slice(model.name.indexOf("/") + 1)} · ${spent(session.usage())} · Ctrl+C to exit`;
-    let input = (await boxedQuestion(terminal.reader, status, placeholder(task), details)).trim();
+    let input = (await terminal.ask({ status, placeholder: placeholder(task), expand: details })).trim();
     if (input === "/" && process.stdin.isTTY) input = await pickCommand(workspace, terminal);
     if (!input) continue;
     try {

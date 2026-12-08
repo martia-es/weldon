@@ -43,7 +43,7 @@ flowchart LR
   TOOLS --> MACHINE[Files, Git, sandbox]
 ```
 
-Stack: TypeScript run directly by Node (`--experimental-strip-types`, Node >= 22.19). Runtime dependencies: `@earendil-works/pi-ai`, `@clack/prompts` and `yaml`.
+Stack: TypeScript run directly by Node (`--experimental-strip-types`, Node >= 22.19). Runtime dependencies: `@earendil-works/pi-ai`, `@clack/prompts`, `ink`, `react` and `yaml`.
 
 ## 2. Architecture
 
@@ -462,11 +462,12 @@ The PR description (`application/pull-request-description.ts`) only includes the
 
 ## 14. Terminal interface
 
-It is a temporary line-based one (the Ink design is pending).
+The conversation is plain scrolling text. The input box and the board are Ink views (`ui/ink/`) mounted only while waiting for you; menus use `@clack/prompts`. Without a terminal, everything is plain lines.
 
 - `repl.ts`: shows the next step and the status line (task, model, tokens, cost), reads your input and runs a command or a turn.
 - The model's text is streamed; the steps are summarized and expanded with `Ctrl+O` or `/details`.
-- `Ctrl+C` cancels the running reply; with nothing running, it exits.
+- `Esc` or `Ctrl+C` cancels the running reply; with nothing running, `Ctrl+C` exits.
+- Diffs are colored, and `/task` shows what the task still needs.
 
 | Command | Effect |
 |---|---|
@@ -475,7 +476,8 @@ It is a temporary line-based one (the Ink design is pending).
 | `/task <id>` | Opens a task |
 | `/block <reason>`, `/unblock [id]` | Blocking |
 | `/cancel <reason>`, `/reopen <id>` | Lifecycle |
-| `/board` | Lists open tasks |
+| `/board` | Navigable board: arrows, enter to open a task, `a` approve, `w` work on it |
+| `/done` | Lists closed tasks |
 | `/model [name]` | Changes the model |
 | `/details`, `/help`, `/quit` | Utilities |
 
@@ -559,7 +561,7 @@ Differences with the design documents:
 
 - The table in `design/03` does not include `list_files`, `list_tasks` or the block, cancel and reopen tools.
 - `design/04` describes `tool_call`, `usage` and `error` events; the port only has `text` and `done`.
-- `design/06` describes an Ink interface that does not exist yet.
+- `design/06`: the status line is not visible while the agent works, and there is no `/new`.
 
 ## 18. How to extend it
 

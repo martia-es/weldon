@@ -25,7 +25,7 @@ function hasApproval(task: Task, kind: Approval["kind"], revision: string | unde
 }
 
 /** Returns why a condition is unmet, or undefined when it passes. */
-function unmet(condition: Condition, task: Task, context: Context): string | undefined {
+export function unmet(condition: Condition, task: Task, context: Context): string | undefined {
   const section = (name: string) => (sections(task.body).get(name) ? undefined : `Section "${name}" is empty`);
   switch (condition) {
     case "problem":
