@@ -40,48 +40,53 @@ async function askKey(prompt: Prompter, name: string, current: string | undefine
   }
 }
 
-export async function runSetup(prompt: Prompter, settings: UserSettings, catalogue: ModelCatalog, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const { dir, keys: envPath, personal } = settings.paths;
-  const saved = settings.savedKeys();
+interface ModelChoice {
+  /** As saved: "<provider>/<model-id>". */
+  model: string;
+  keyName: string;
+  /** Where to create a key; absent for a server of the user's own, which may need none. */
+  keyUrl?: string;
+  baseUrl?: string;
+}
 
-  prompt.say("Welcome to Weldon. This takes about two minutes and can be repeated with \"weldon setup\".");
-  prompt.say(`Everything is stored in ${dir}, outside your projects.`);
+async function chooseHostedModel(prompt: Prompter, catalogue: ModelCatalog, provider: (typeof PROVIDERS)[number]): Promise<ModelChoice> {
+  const catalog = catalogue.models(provider.id);
+  const price = (id: string) => {
+    const found = catalog.find((m) => m.id === id);
+    return found && `$${found.cost.input} input / $${found.cost.output} output per million tokens`;
+  };
+  let id = await prompt.choose("Step 2 of 3. Which model? (you pay the provider per use)", [
+    ...provider.models.filter(price).map((m) => ({ value: m, label: m, hint: price(m) })),
+    { value: "", label: "Another model", hint: "Type its id." },
+  ]);
+  while (!catalog.some((m) => m.id === id)) {
+    id = await prompt.input(`Model id (e.g. ${provider.models[0]})`);
+  }
+  return { model: `${provider.id}/${id}`, keyName: provider.keyEnv, keyUrl: provider.keyUrl };
+}
 
+async function chooseLocalModel(prompt: Prompter): Promise<ModelChoice> {
+  prompt.say("\nStep 2 of 3. Your local server.");
+  const baseUrl = await prompt.input("Server URL", "http://localhost:11434/v1");
+  let id = "";
+  while (!id) id = await prompt.input("Model name, as the server lists it (e.g. from `ollama list`)");
+  return { model: `local/${id}`, keyName: "LOCAL_API_KEY", baseUrl };
+}
+
+async function chooseModel(prompt: Prompter, catalogue: ModelCatalog): Promise<ModelChoice> {
   const providerId = await prompt.choose("Step 1 of 3. Who runs the model?", [
     ...PROVIDERS.map((p) => ({ value: p.id, label: p.label, hint: `Needs an API key: ${p.keyUrl}` })),
     { value: "local", label: "Local server (Ollama, vLLM...)", hint: "Any OpenAI-compatible server. The model must support tool calling." },
   ]);
+  const hosted = PROVIDERS.find((p) => p.id === providerId);
+  return hosted ? chooseHostedModel(prompt, catalogue, hosted) : chooseLocalModel(prompt);
+}
 
-  let model: string;
-  let keyName: string | undefined;
-  let baseUrl: string | undefined;
-  const known = PROVIDERS.find((p) => p.id === providerId);
-  if (known) {
-    const catalog = catalogue.models(known.id);
-    const price = (id: string) => {
-      const found = catalog.find((m) => m.id === id);
-      return found && `$${found.cost.input} input / $${found.cost.output} output per million tokens`;
-    };
-    let id = await prompt.choose("Step 2 of 3. Which model? (you pay the provider per use)", [
-      ...known.models.filter(price).map((m) => ({ value: m, label: m, hint: price(m) })),
-      { value: "", label: "Another model", hint: "Type its id." },
-    ]);
-    while (!catalog.some((m) => m.id === id)) {
-      id = await prompt.input(`Model id (e.g. ${known.models[0]})`);
-    }
-    model = `${known.id}/${id}`;
-    keyName = known.keyEnv;
-  } else {
-    prompt.say("\nStep 2 of 3. Your local server.");
-    baseUrl = await prompt.input("Server URL", "http://localhost:11434/v1");
-    let id = "";
-    while (!id) id = await prompt.input("Model name, as the server lists it (e.g. from `ollama list`)");
-    model = `local/${id}`;
-    keyName = "LOCAL_API_KEY";
-  }
-
-  if (known) prompt.say(`\nCreate a key at ${known.keyUrl}. It is saved in ${envPath}, readable only by you.`);
-  const key = await askKey(prompt, keyName, saved[keyName], !known);
+/** Asks for the key and saves it with the model. */
+async function saveChoice(prompt: Prompter, settings: UserSettings, { model, keyName, keyUrl, baseUrl }: ModelChoice, env: NodeJS.ProcessEnv): Promise<void> {
+  const saved = settings.savedKeys();
+  if (keyUrl) prompt.say(`\nCreate a key at ${keyUrl}. It is saved in ${settings.paths.keys}, readable only by you.`);
+  const key = await askKey(prompt, keyName, saved[keyName], !keyUrl);
 
   const hasKey = Boolean(key || saved[keyName]);
   settings.saveModel(model, baseUrl ? { base_url: baseUrl, ...(hasKey ? { api_key_env: keyName } : {}) } : undefined);
@@ -93,22 +98,31 @@ export async function runSetup(prompt: Prompter, settings: UserSettings, catalog
   if (key && env[keyName] && env[keyName] !== key) {
     prompt.say(`Note: ${keyName} is set in your shell and overrides the saved key.`);
   }
-  if (await prompt.confirm("Send a short test message to check it works? (costs a fraction of a cent)")) {
-    const error = await catalogue.test();
-    prompt.say(error ? `The test failed: ${error}\nRun "weldon setup" again to fix it.` : "It works.");
-  }
+}
 
+async function offerTest(prompt: Prompter, catalogue: ModelCatalog): Promise<void> {
+  if (!(await prompt.confirm("Send a short test message to check it works? (costs a fraction of a cent)"))) return;
+  const error = await catalogue.test();
+  prompt.say(error ? `The test failed: ${error}\nRun "weldon setup" again to fix it.` : "It works.");
+}
+
+async function offerPersonalMethodology(prompt: Prompter, settings: UserSettings): Promise<void> {
   prompt.say("\nStep 3 of 3. Methodology: the conditions a task must meet to move forward.");
-  const create = await prompt.choose(
-    "Do you want a personal methodology to reuse across projects?",
-    [
-      { value: false, label: settings.hasPersonalMethodology() ? "Keep the current one" : "Not now", hint: "You can choose per project with \"weldon init\"." },
-      { value: true, label: settings.hasPersonalMethodology() ? "Replace it" : "Create it", hint: "A few yes/no questions." },
-    ],
-  );
-  if (create) {
-    settings.writePersonalMethodology(serializeMethodology(await buildMethodology(prompt)));
-    prompt.say(`Wrote ${personal}`);
-  }
+  const exists = settings.hasPersonalMethodology();
+  const create = await prompt.choose("Do you want a personal methodology to reuse across projects?", [
+    { value: false, label: exists ? "Keep the current one" : "Not now", hint: "You can choose per project with \"weldon init\"." },
+    { value: true, label: exists ? "Replace it" : "Create it", hint: "A few yes/no questions." },
+  ]);
+  if (!create) return;
+  settings.writePersonalMethodology(serializeMethodology(await buildMethodology(prompt)));
+  prompt.say(`Wrote ${settings.paths.personal}`);
+}
+
+export async function runSetup(prompt: Prompter, settings: UserSettings, catalogue: ModelCatalog, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  prompt.say("Welcome to Weldon. This takes about two minutes and can be repeated with \"weldon setup\".");
+  prompt.say(`Everything is stored in ${settings.paths.dir}, outside your projects.`);
+  await saveChoice(prompt, settings, await chooseModel(prompt, catalogue), env);
+  await offerTest(prompt, catalogue);
+  await offerPersonalMethodology(prompt, settings);
   prompt.say('\nAll set. Go to a project folder, run "weldon init" and then "weldon".');
 }

@@ -1,21 +1,11 @@
 // One Git worktree and branch per task, and its delivery once accepted. Run by the harness, never by the model.
-import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Isolation } from "../../core/ports.ts";
 import { isClosed, type Task } from "../../core/task/task.ts";
 import { activeTask, type Workspace } from "../../core/workspace.ts";
-
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
-
-function succeeds(cwd: string, ...args: string[]): boolean {
-  try {
-    git(cwd, ...args);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { git, succeeds } from "./exec.ts";
+import { openPullRequest, remoteOf } from "./pull-request.ts";
 
 /** Where the project and the task's copy of it live. `folder` mirrors `main` inside the worktree. */
 function locate(main: string, id: string): { tree: string; folder: string } {
@@ -76,58 +66,51 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
   };
   workspace.worktrees = { sync, release };
 
-  return {
-    sync,
-    async isolate(id, signal) {
-      const task = workspace.registry.load(id);
-      if (!task.meta.branch) {
-        const base = git(main, "branch", "--show-current");
-        task.meta.branch = branchName(task);
-        if (base) task.meta.base = base;
-      }
-      const fresh = !existsSync(locate(main, id).tree);
-      const folder = attach(task);
-      workspace.registry.save(task);
-      sync();
-      const { setup } = workspace.methodology;
-      if (fresh && setup) {
-        const { code, output } = await workspace.runner.run({
-          argv: ["/bin/bash", "-c", setup], cwd: folder, signal, timeoutMs: 600_000, question: `Run without sandbox?\n${setup}`, action: "setup",
-        });
-        if (code !== 0) throw new Error(`Setup "${setup}" failed in ${folder}\n${output.slice(-2000)}`);
-        // What the setup leaves behind is not the task's work.
-        baselines.set(folder, new Set(workspace.repository.dirtyFiles(folder)));
-        sync();
-      }
-      return `Working on branch ${task.meta.branch} in ${folder}`;
-    },
-    deliveryLabel: mode === "pr" ? "Accept, push and open a PR" : "Accept and keep the branch",
-    deliver(id) {
-      const task = workspace.registry.load(id);
-      const { branch, base } = task.meta;
-      if (!branch) return "";
-      const { tree } = locate(main, id);
-      const remove = () => release(id);
-      if (mode === "local" || !git(main, "remote")) {
-        const why = mode === "pr" ? "There is no Git remote, so nothing was pushed. " : "";
-        return `${why}The work is in branch ${branch}: git merge ${branch}${remove()}`;
-      }
-      const remote = git(main, "remote").split("\n").includes("origin") ? "origin" : git(main, "remote").split("\n")[0]!;
-      try {
-        // Hooks could run code the agent wrote, outside the sandbox. The checks already ran.
-        git(main, "push", "--no-verify", "-u", remote, branch);
-        const published = base && succeeds(main, "rev-parse", "--verify", `refs/remotes/${remote}/${base}`);
-        const url = execFileSync(
-          "gh",
-          ["pr", "create", "--head", branch, ...(published ? ["--base", base] : []), "--title", task.meta.title, "--body", `Weldon task ${id}.`],
-          { cwd: main, stdio: ["ignore", "pipe", "pipe"] },
-        ).toString().trim();
-        workspace.registry.save({ ...task, meta: { ...task.meta, pr: url } });
-        return `Pull request: ${url}${remove()}`;
-      } catch (error) {
-        const detail = String((error as { stderr?: Buffer }).stderr ?? (error as Error).message).trim();
-        return `Could not publish ${branch}: ${detail}\nThe worktree is kept in ${tree}. Retry with: git push -u ${remote} ${branch} && gh pr create --head ${branch}`;
-      }
-    },
+  /** Prepares a new worktree with the project's setup command. */
+  const prepare = async (folder: string, command: string, signal?: AbortSignal) => {
+    const { code, output } = await workspace.runner.run({
+      argv: ["/bin/bash", "-c", command], cwd: folder, signal, timeoutMs: 600_000, question: `Run without sandbox?\n${command}`, action: "setup",
+    });
+    if (code !== 0) throw new Error(`Setup "${command}" failed in ${folder}\n${output.slice(-2000)}`);
+    // What the setup leaves behind is not the task's work.
+    baselines.set(folder, new Set(workspace.repository.dirtyFiles(folder)));
+    sync();
   };
+
+  const isolate = async (id: string, signal?: AbortSignal) => {
+    const task = workspace.registry.load(id);
+    if (!task.meta.branch) {
+      const base = git(main, "branch", "--show-current");
+      task.meta.branch = branchName(task);
+      if (base) task.meta.base = base;
+    }
+    const fresh = !existsSync(locate(main, id).tree);
+    const folder = attach(task);
+    workspace.registry.save(task);
+    sync();
+    const { setup } = workspace.methodology;
+    if (fresh && setup) await prepare(folder, setup, signal);
+    return `Working on branch ${task.meta.branch} in ${folder}`;
+  };
+
+  const deliver = (id: string) => {
+    const task = workspace.registry.load(id);
+    const { branch, base, title } = task.meta;
+    if (!branch) return "";
+    const remote = mode === "pr" ? remoteOf(main) : undefined;
+    if (!remote) {
+      const why = mode === "pr" ? "There is no Git remote, so nothing was pushed. " : "";
+      return `${why}The work is in branch ${branch}: git merge ${branch}${release(id)}`;
+    }
+    try {
+      const url = openPullRequest(main, remote, { branch, base, title, body: `Weldon task ${id}.` });
+      workspace.registry.save({ ...task, meta: { ...task.meta, pr: url } });
+      return `Pull request: ${url}${release(id)}`;
+    } catch (error) {
+      const detail = String((error as { stderr?: Buffer }).stderr ?? (error as Error).message).trim();
+      return `Could not publish ${branch}: ${detail}\nThe worktree is kept in ${locate(main, id).tree}. Retry with: git push -u ${remote} ${branch} && gh pr create --head ${branch}`;
+    }
+  };
+
+  return { sync, isolate, deliver, deliveryLabel: mode === "pr" ? "Accept, push and open a PR" : "Accept and keep the branch" };
 }

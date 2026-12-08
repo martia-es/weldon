@@ -93,16 +93,9 @@ async function askDelivery(prompt: Prompter, project: ProjectSetup): Promise<Pic
   return { delivery, ...(prepare ? { setup: install } : {}) };
 }
 
-export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<void> {
-  // There, the project file would be the personal one.
-  if (project.isHome) throw new Error("Run weldon init inside a project folder, not your home folder");
-  const { project: target, personal } = project.paths;
-  prompt.say(`Setting up Weldon in ${project.root}`);
-  if (project.hasMethodology() && !(await prompt.confirm(`\n${target} already exists. Replace it?`, false))) {
-    prompt.say("Nothing changed.");
-    return;
-  }
-
+/** The chosen starting point, with the original text when it is copied from the personal one. */
+async function chooseMethodology(prompt: Prompter, project: ProjectSetup): Promise<{ methodology: Methodology; copied?: string }> {
+  const { personal } = project.paths;
   const saved = project.personalMethodology();
   const options = [
     { value: "default", label: "Weldon default", hint: "Full definition, your approval before coding and before Done. Good starting point." },
@@ -111,10 +104,13 @@ export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<
   ];
   if (saved === undefined) prompt.say(`\nYou have no personal methodology yet. "weldon setup" can create one.`);
   const source = await prompt.choose("Which methodology should this project use?", options);
+  if (source === "personal") return { methodology: parseMethodology(saved!, personal), copied: saved };
+  return { methodology: source === "new" ? await buildMethodology(prompt) : DEFAULT_METHODOLOGY };
+}
 
-  const copied = source === "personal" ? saved : undefined;
-  const methodology =
-    copied !== undefined ? parseMethodology(copied, personal) : source === "new" ? await buildMethodology(prompt) : DEFAULT_METHODOLOGY;
+/** Asks for what the starting point leaves open about this project, and returns the file to write. */
+async function completeMethodology(prompt: Prompter, project: ProjectSetup): Promise<string> {
+  const { methodology, copied } = await chooseMethodology(prompt, project);
   const needsChecks = Object.values({ base: { gates: methodology.gates }, ...methodology.types }).some((t) =>
     t?.gates?.done?.includes("checks_passed"),
   );
@@ -124,15 +120,27 @@ export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<
   const delivery = methodology.delivery ? {} : await askDelivery(prompt, project);
   // An untouched copy keeps the comments of the personal file.
   const untouched = checks === methodology.checks && methodology.delivery;
-  const content = copied !== undefined && untouched ? copied : serializeMethodology({ ...methodology, ...delivery, checks });
+  return copied !== undefined && untouched ? copied : serializeMethodology({ ...methodology, ...delivery, checks });
+}
 
-  project.writeMethodology(content);
-  prompt.say(`\nWrote ${target}. Edit it at any time.`);
+async function offerGitignore(prompt: Prompter, project: ProjectSetup): Promise<void> {
+  if (project.ignoresWeldon()) return;
+  prompt.say("\n.weldon/ holds the methodology and your tasks.");
+  if (await prompt.confirm("Keep it out of Git (add it to .gitignore)?")) project.ignoreWeldon();
+}
 
-  if (!project.ignoresWeldon()) {
-    prompt.say("\n.weldon/ holds the methodology and your tasks.");
-    if (await prompt.confirm("Keep it out of Git (add it to .gitignore)?")) project.ignoreWeldon();
+export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<void> {
+  // There, the project file would be the personal one.
+  if (project.isHome) throw new Error("Run weldon init inside a project folder, not your home folder");
+  const target = project.paths.project;
+  prompt.say(`Setting up Weldon in ${project.root}`);
+  if (project.hasMethodology() && !(await prompt.confirm(`\n${target} already exists. Replace it?`, false))) {
+    prompt.say("Nothing changed.");
+    return;
   }
+  project.writeMethodology(await completeMethodology(prompt, project));
+  prompt.say(`\nWrote ${target}. Edit it at any time.`);
+  await offerGitignore(prompt, project);
   if (!project.hasCommit()) prompt.say('\nWeldon needs a Git repository with a commit: git init && git commit --allow-empty -m "Initial commit"');
   prompt.say('\nDone. Run "weldon" and describe what you need.');
 }
