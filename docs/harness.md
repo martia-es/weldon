@@ -131,7 +131,7 @@ flowchart TD
 
 Rules:
 
-- **At most 20 steps** (`maxSteps`). When they run out it writes `[Step limit reached]`.
+- **At most 20 steps** (`max_steps` in the methodology). When they run out it writes `[Step limit reached]` and asks whether to continue.
 - The system prompt and tools are **recomputed on every step**: a state change applies to the next call.
 - Tools run **one at a time**.
 - Permission is checked twice: when offering the tool and when running it (`runTool`).
@@ -336,6 +336,7 @@ The project one is used (`.weldon/methodology.md`), otherwise the personal one (
 | `delivery` | `pr` (default), `local`, `none` |
 | `setup` | Command that prepares a new worktree |
 | `network` | `none`, `setup` (default), `all` |
+| `max_steps` | Steps per turn before asking to continue (20) |
 | Markdown body | Guidance for the model |
 
 ### Default conditions
@@ -376,7 +377,7 @@ The project one is used (`.weldon/methodology.md`), otherwise the personal one (
 2. There must be no uncommitted changes (except `.weldon/`).
 3. Runs each check (10 minutes at most) and stores the result bound to the commit.
 4. If any fails, offers to send the task back to the agent with the output.
-5. If they pass, shows the diff (up to 300 lines) and the criteria.
+5. If they pass, shows the diff (up to 300 lines, with the full one a menu option away) and the criteria.
 6. **Accept** ticks every criterion, records the approval, moves to `done` and delivers.
 7. **Reject** returns it to `in_progress` with the reason in `History`.
 
@@ -414,6 +415,8 @@ Resuming reloads the messages and the latest summary. `turn` and `asked` live in
 | `.weldon/`, `~/.weldon/` | Read-only |
 | `.git/` | Read-only, except when committing |
 | `~/.weldon/.env` | Not even readable |
+| `.env`, `.env.*`, `~/.aws`, `~/.config/gh`, `~/.netrc`, `~/.git-credentials` | Contents not readable |
+| `~/.ssh`, `~/.gnupg` | Contents not readable, except when committing |
 | Network | Localhost only, unless allowed |
 | Other | Blocks AppleEvents, `lsopen` and `launchctl` |
 
@@ -510,7 +513,7 @@ Write acceptance criteria that can be observed.
 
 | Limit | Value |
 |---|---|
-| Steps per turn | 20 |
+| Steps per turn | 20 by default (`max_steps`) |
 | Project notes | 20,000 characters |
 | `read_file` page | 50,000 characters |
 | `list_files` / `search` | 500 / 50 |
@@ -549,7 +552,7 @@ Observed by reading the code; not reproduced with tests.
 - The `answer_question` guard does not survive a restart either.
 - The cost shown does not include summary calls or failed replies.
 - The token estimate is rough.
-- The sandbox does not restrict reads (except the keys), and localhost services remain reachable.
+- The sandbox only blocks reading the usual credential files, and localhost services remain reachable.
 - No Linux sandbox and no MCP tools.
 
 Differences with the design documents:

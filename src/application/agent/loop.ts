@@ -20,14 +20,16 @@ export interface RunOptions {
   instructions?: string;
 }
 
-export async function runTurn(input: string, options: RunOptions): Promise<void> {
+/** True when the step limit stopped the agent before it finished. */
+export async function runTurn(input: string, options: RunOptions): Promise<boolean> {
   const { telemetry } = options.workspace;
   if (!telemetry) return converse(input, options);
   const end = telemetry.start("turn", "turn", input);
   const before = options.session.messages.length;
   try {
-    await converse(input, { ...options, provider: observedProvider(options.provider, telemetry) });
+    const limited = await converse(input, { ...options, provider: observedProvider(options.provider, telemetry) });
     end({ output: said(options.session.messages.slice(before)) });
+    return limited;
   } catch (error) {
     end({ failed: true, output: String(error) });
     throw error;
@@ -41,8 +43,9 @@ function said(messages: Message[]): string {
     .join("\n\n");
 }
 
-async function converse(input: string, options: RunOptions): Promise<void> {
-  const { provider, workspace, session, signal, maxSteps = 20 } = options;
+async function converse(input: string, options: RunOptions): Promise<boolean> {
+  const { provider, workspace, session, signal } = options;
+  const maxSteps = options.maxSteps ?? workspace.methodology.max_steps ?? 20;
   workspace.turn = (workspace.turn ?? 0) + 1;
   session.add({ role: "user", content: input, timestamp: Date.now() });
 
@@ -54,7 +57,7 @@ async function converse(input: string, options: RunOptions): Promise<void> {
     if (await compactIfNeeded(provider, session, system.length + JSON.stringify(tools).length, signal)) {
       options.onTool?.("compact", "Earlier conversation summarized", false);
     }
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     const request = { system, messages: session.context(), tools, signal };
     for await (const event of provider.stream(request)) {
       if (event.type === "text") options.onText?.(event.delta);
@@ -64,12 +67,12 @@ async function converse(input: string, options: RunOptions): Promise<void> {
     if (reply.stopReason === "error" || reply.stopReason === "aborted") {
       session.add(reply, false); // kept on disk, not sent back to the model
       if (reply.stopReason === "error") throw new Error(reply.errorMessage ?? "Model request failed");
-      return;
+      return false;
     }
     session.add(reply);
 
     const calls = reply.content.filter((block) => block.type === "toolCall");
-    if (calls.length === 0) return;
+    if (calls.length === 0) return false;
     for (const call of calls) {
       let output: string;
       let isError = true;
@@ -92,5 +95,7 @@ async function converse(input: string, options: RunOptions): Promise<void> {
     // With worktrees the work is apart from the user's, so there is nothing to tell apart.
     if (!workspace.worktrees) session.leave(pendingWork(workspace));
   }
-  if (!signal.aborted) options.onText?.("\n[Step limit reached]");
+  if (signal.aborted) return false;
+  options.onText?.("\n[Step limit reached]");
+  return true;
 }

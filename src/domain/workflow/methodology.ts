@@ -36,6 +36,8 @@ export interface Methodology {
   setup?: string;
   /** Which sandboxed commands may reach beyond this machine. Defaults to "setup". */
   network?: NetworkAccess;
+  /** Model calls in one turn before the user is asked whether to continue. Defaults to 20. */
+  max_steps?: number;
 }
 
 export const DEFAULT_METHODOLOGY: Methodology = {
@@ -67,9 +69,10 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   if (!data.gates) throw new Error(`${source}: missing "gates"`);
   validateGates(data.gates, source);
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
-  const { delivery, setup, network } = data;
+  const { delivery, setup, network, max_steps } = data;
   if (delivery !== undefined && !DELIVERIES.includes(delivery)) throw new Error(`${source}: unknown delivery "${delivery}"`);
   if (network !== undefined && !NETWORK_ACCESS.includes(network)) throw new Error(`${source}: unknown network "${network}"`);
+  if (max_steps !== undefined && !(Number.isInteger(max_steps) && max_steps > 0)) throw new Error(`${source}: "max_steps" must be a positive whole number`);
   return {
     checks: data.checks ?? {},
     gates: data.gates,
@@ -78,11 +81,12 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
     ...(delivery ? { delivery } : {}),
     ...(setup ? { setup } : {}),
     ...(network ? { network } : {}),
+    ...(max_steps ? { max_steps } : {}),
   };
 }
 
-export function serializeMethodology({ checks, gates, types, guidance, delivery, setup, network }: Methodology): string {
-  return `---\n${stringify({ delivery, setup, network, checks, gates, types })}---\n${guidance}\n`;
+export function serializeMethodology({ checks, gates, types, guidance, delivery, setup, network, max_steps }: Methodology): string {
+  return `---\n${stringify({ delivery, setup, network, max_steps, checks, gates, types })}---\n${guidance}\n`;
 }
 
 /**

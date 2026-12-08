@@ -116,6 +116,20 @@ test("sandboxed commands cannot read the key file", { skip: !hasSandbox() }, () 
   assert.throws(() => execFileSync(argv[0]!, argv.slice(1), { cwd: home, stdio: "pipe" }), /not permitted/);
 });
 
+test("sandboxed commands cannot read credentials, even by renaming them", { skip: !hasSandbox() }, () => {
+  const home = mkdtempSync(join(tmpdir(), "weldon-home-"));
+  mkdirSync(join(home, ".ssh"));
+  for (const file of [".ssh/id_rsa", ".env", ".env.local"]) writeFileSync(join(home, file), "secret-value\n");
+  const sh = (command: string) => {
+    const argv = sandboxCommand(home, ["/bin/bash", "-c", command], { home });
+    return execFileSync(argv[0]!, argv.slice(1), { cwd: home, stdio: "pipe" }).toString();
+  };
+  for (const command of ["cat .ssh/id_rsa", "cat .env", "cat .ENV", "cat .env.local", "mv .env x && cat x", "ln .env y && cat y", "mv .ssh z && cat z/id_rsa", "cp -c .env c && cat c"]) {
+    assert.throws(() => sh(command), command);
+  }
+  assert.match(sh("echo fine > app.env && cat app.env"), /fine/);
+});
+
 // 192.0.2.1 is reserved for documentation: a blocked connection fails at once, and nothing real is ever contacted.
 const external = `node -e 'const s = require("net").connect(80, "192.0.2.1"); s.on("error", (e) => { console.log(e.code); process.exit() }); setTimeout(() => { console.log("not blocked"); process.exit() }, 300)'`;
 

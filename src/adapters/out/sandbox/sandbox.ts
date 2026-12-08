@@ -31,6 +31,10 @@ export function sandboxProfile(root: string, { allowGit = false, allowNetwork = 
   const pinned = [base];
   while (dirname(pinned.at(-1)!) !== pinned.at(-1)) pinned.push(dirname(pinned.at(-1)!));
   const rule = (kind: string, path: string) => `(${kind} ${JSON.stringify(path)})`;
+  // What a command prints reaches the model, so credentials are not readable. Commits may need keys to sign.
+  const credentials = [".aws", ".config/gh", ".netrc", ".git-credentials", ...(allowGit ? [] : [".ssh", ".gnupg"])];
+  const secrets = credentials.map((p) => rule("subpath", join(real(home), p))).join(" ");
+  const envFiles = String.raw`(regex #"/\.env(\.[^/]*)?$")`;
   // Tests need localhost servers, and some tools talk over sockets of their own. Other sockets, such as Docker's, stay closed.
   const sockets = writable.map((p) => rule("subpath", p)).join(" ");
   const offline = [
@@ -48,6 +52,10 @@ export function sandboxProfile(root: string, { allowGit = false, allowNetwork = 
     `(deny file-write* ${locked.map((p) => rule("subpath", p)).join(" ")} ${pinned.map((p) => rule("literal", p)).join(" ")})`,
     // Commands do not receive the keys, so they must not read them from disk either.
     `(deny file-read* ${rule("literal", join(real(home), ".weldon", ".env"))})`,
+    `(deny file-read-data ${secrets} ${envFiles})`,
+    // Under another name they would be readable.
+    `(deny file-write-unlink ${secrets} ${envFiles})`,
+    `(deny file-link ${envFiles})`,
     // Ways of asking an unsandboxed process to act.
     "(deny appleevent-send)",
     "(deny lsopen)",

@@ -53,7 +53,7 @@ export function taskDiff(workspace: Workspace, task: Task, maxLines = 300): stri
   if (commits.length === 0) return "No commits are linked to this task.";
   const lines = commits.flatMap((hash) => workspace.repository.show(workspace.root, hash).split("\n"));
   if (lines.length <= maxLines) return lines.join("\n");
-  return `${lines.slice(0, maxLines).join("\n")}\n… ${lines.length - maxLines} more lines: git show ${commits.join(" ")}`;
+  return `${lines.slice(0, maxLines).join("\n")}\n⚠ ${lines.length - maxLines} more lines are NOT shown above.`;
 }
 
 /**

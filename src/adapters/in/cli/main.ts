@@ -23,7 +23,7 @@ import { runSetup } from "../../../application/setup.ts";
 import { runChecks } from "../../../application/verify.ts";
 import { resumedBaseline } from "../../../application/baseline.ts";
 import { chooseSession } from "./commands/resume.ts";
-import { showTurn } from "./turn.ts";
+import { showTurn, untilFinished } from "./turn.ts";
 import { repl } from "./repl.ts";
 import { logo, welcome } from "./ui/banner.ts";
 import { terminalPrompter } from "./ui/prompt.ts";
@@ -102,12 +102,18 @@ const flow: FlowDeps = {
   workspace,
   ui: terminal,
   by: userInfo().username,
-  turn: (message) =>
-    terminal.cancellable(async (signal) => {
-      trees?.sync();
-      await showTurn(message, { provider: model.provider, workspace, session, signal }, log);
-      return !signal.aborted;
-    }),
+  async turn(message) {
+    let stopped = false;
+    const once = (next: string) =>
+      terminal.cancellable(async (signal) => {
+        trees?.sync();
+        const limited = await showTurn(next, { provider: model.provider, workspace, session, signal }, log);
+        stopped = signal.aborted;
+        return limited;
+      });
+    await untilFinished(message, once, terminal);
+    return !stopped;
+  },
   checks: (id) =>
     terminal.cancellable(async (signal) => {
       trees?.sync();

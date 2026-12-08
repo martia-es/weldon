@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { advance } from "../src/application/flow.ts";
+import { untilFinished } from "../src/adapters/in/cli/turn.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
@@ -81,4 +82,22 @@ test("questions are answered from the suggested options", async () => {
   assert.match(deps.workspace.registry.load(task.meta.id).body, /- \[x\] Which language\? → English/);
   assert.match(messages[0]!, /English/);
   assert.equal(status(), "definition");
+});
+
+test("a turn stopped by the step limit goes on only if the user says so", async () => {
+  const sent: string[] = [];
+  const answers = ["continue", "stop"];
+  await untilFinished("go", async (message) => (sent.push(message), true), { choose: async <T>() => answers.shift() as T });
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]!, /continue/);
+});
+
+test("a long diff can be read in full before accepting", async () => {
+  const { deps, status } = setup("build", "full", "accept");
+  const printed: string[] = [];
+  deps.workspace.repository = { ...deps.workspace.repository, show: () => `${"line\n".repeat(400)}the end` };
+  await advance({ ...deps, ui: { ...deps.ui, print: (text: string) => void printed.push(text) } });
+  assert.equal(status(), "done");
+  assert.ok(printed.some((text) => text.includes("NOT shown")));
+  assert.ok(printed.some((text) => text.endsWith("the end")));
 });
