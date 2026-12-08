@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runInit } from "../src/init.ts";
-import { DEFAULT_METHODOLOGY, loadMethodology } from "../src/methodology.ts";
-import type { Prompter } from "../src/prompt.ts";
-import { runSetup } from "../src/setup.ts";
+import { runInit } from "../src/interfaces/cli/commands/init.ts";
+import { DEFAULT_METHODOLOGY, loadMethodology } from "../src/core/workflow/methodology.ts";
+import type { Prompter } from "../src/interfaces/cli/ui/prompt.ts";
+import { runSetup } from "../src/interfaces/cli/commands/setup.ts";
 
 const temp = () => mkdtempSync(join(tmpdir(), "weldon-"));
 

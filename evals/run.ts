@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { INSTRUCTIONS } from "../src/agent.ts";
-import { loadProvider } from "../src/provider.ts";
-import { CASES } from "./cases.ts";
-import { runCase, type CaseResult } from "./runner.ts";
+import { INSTRUCTIONS } from "../src/agent/loop.ts";
+import { loadProvider } from "../src/agent/provider.ts";
+import { CASES } from "./dataset/cases.ts";
+import { runCase, type CaseResult } from "./lib/runner.ts";
 
 const { values } = parseArgs({
   options: {

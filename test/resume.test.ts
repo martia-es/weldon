@@ -3,8 +3,8 @@ import { mkdtempSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { listSessions, Session } from "../src/agent.ts";
-import { history } from "../src/render.ts";
+import { listSessions, Session } from "../src/agent/loop.ts";
+import { history } from "../src/interfaces/cli/ui/render.ts";
 
 test("lists past sessions, most recent first, and replays their messages", () => {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));

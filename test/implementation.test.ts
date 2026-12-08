@@ -4,12 +4,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { dirtyFiles } from "../src/code-tools.ts";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { hasSandbox, sandboxCommand } from "../src/sandbox.ts";
-import { allowedTools, runTool } from "../src/tools/index.ts";
-import type { Workspace } from "../src/workspace.ts";
+import { dirtyFiles } from "../src/execution/code-tools.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { TaskRegistry } from "../src/core/task/registry.ts";
+import { hasSandbox, sandboxCommand } from "../src/execution/sandbox.ts";
+import { allowedTools, runTool } from "../src/agent/tools/index.ts";
+import type { Workspace } from "../src/core/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));

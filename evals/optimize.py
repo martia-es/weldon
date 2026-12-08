@@ -109,7 +109,7 @@ def main():
     def reflect(prompt) -> str:
         budget.remaining()
         text = prompt if isinstance(prompt, str) else "\n\n".join(m["content"] for m in prompt)
-        reply = json.loads(subprocess.check_output([*NODE, "evals/reflect.ts"], cwd=ROOT, input=text.encode()))
+        reply = json.loads(subprocess.check_output([*NODE, "evals/lib/reflect.ts"], cwd=ROOT, input=text.encode()))
         budget.spent += reply["cost"]
         return reply["text"]
 

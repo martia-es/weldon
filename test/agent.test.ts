@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn, Session } from "../src/agent.ts";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { piProvider } from "../src/provider.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { runTool } from "../src/tools/index.ts";
-import type { Workspace } from "../src/workspace.ts";
+import { runTurn, Session } from "../src/agent/loop.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { piProvider } from "../src/agent/provider.ts";
+import { TaskRegistry } from "../src/core/task/registry.ts";
+import { runTool } from "../src/agent/tools/index.ts";
+import type { Workspace } from "../src/core/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));

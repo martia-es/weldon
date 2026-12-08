@@ -17,13 +17,13 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 - Commits linked to their task and session.
 - Blocking, cancelling and reopening tasks, by you or by the agent (it asks before cancelling).
 - Resuming past conversations.
+- Context compaction: when a conversation nears the model limit, older messages are summarized. The full transcript stays on disk.
 - Verification that runs the project's checks, shows the diff and records your acceptance.
 - Evals (491 cases in Spanish and English) and a GEPA prompt optimizer.
 
 **Not implemented yet**
 
 - The terminal interface designed with Ink; the current one is a temporary line interface.
-- Context compaction.
 - Goals and requirements as records of their own.
 - MCP tools, and a sandbox for Linux (there, each command asks for confirmation).
 
@@ -164,7 +164,7 @@ npm run eval -- --split train --sample 50 --max-cost 0.5
 npm run eval -- --case greet-empty --max-cost 0.1       # a single case
 
 python3 -m venv evals/.venv && evals/.venv/bin/pip install -r evals/requirements.txt
-evals/.venv/bin/python evals/optimize.py --max-cost 4   # GEPA
+npm run eval:optimize -- --max-cost 4            # GEPA
 ```
 
 Results are written to `evals/results/`, which is not versioned.
@@ -173,16 +173,16 @@ Results are written to `evals/results/`, which is not versioned.
 
 | Path | Content |
 | --- | --- |
-| `src/agent.ts` | Agent loop and instructions. |
-| `src/tools/` | Tools offered to the model, by task state. |
-| `src/task.ts`, `src/registry.ts` | Task format and storage. |
-| `src/methodology.ts`, `src/transitions.ts` | Gates and state changes. |
-| `src/code-tools.ts`, `src/sandbox.ts` | Editing, commands and commits. |
-| `src/verify.ts` | Checks and acceptance. |
-| `src/provider.ts` | Model access. |
-| `src/cli.ts` | Line interface and subcommands. |
-| `src/flow.ts` | Approval and acceptance menus. |
-| `src/setup.ts`, `src/init.ts`, `src/prompt.ts` | Setup and init wizards. |
+| `src/agent/loop.ts` | Agent loop and instructions. |
+| `src/agent/tools/` | Tools offered to the model, by task state. |
+| `src/agent/provider.ts` | Model access. |
+| `src/core/task/` | Task format and storage. |
+| `src/core/workflow/` | Gates and state changes. |
+| `src/execution/` | Editing, commands, commits, worktrees and checks. |
+| `src/interfaces/cli/main.ts` | Line interface and subcommands. |
+| `src/interfaces/cli/flows/` | Approval and acceptance menus. |
+| `src/interfaces/cli/commands/` | Setup and init wizards. |
+| `src/interfaces/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |
 | `test/` | Tests. |
 

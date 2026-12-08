@@ -3,10 +3,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import type { Status, Task } from "../src/task.ts";
-import { approve, cancelTask, reopenTask, setBlocked, transition, type Context } from "../src/transitions.ts";
+import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/core/workflow/methodology.ts";
+import { TaskRegistry } from "../src/core/task/registry.ts";
+import type { Status, Task } from "../src/core/task/task.ts";
+import { approve, cancelTask, reopenTask, setBlocked, transition, type Context } from "../src/core/workflow/transitions.ts";
 
 const context: Context = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
 

@@ -3,10 +3,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { nextStep } from "../src/guide.ts";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { replaceSection } from "../src/task.ts";
+import { nextStep } from "../src/interfaces/cli/flows/guide.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { TaskRegistry } from "../src/core/task/registry.ts";
+import { replaceSection } from "../src/core/task/task.ts";
 
 test("the next step follows the state of the task", () => {
   const task = new TaskRegistry(mkdtempSync(join(tmpdir(), "weldon-"))).create("Greet");

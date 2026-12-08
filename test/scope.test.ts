@@ -4,12 +4,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/methodology.ts";
-import { TaskRegistry } from "../src/registry.ts";
-import { runTool } from "../src/tools/index.ts";
-import type { Workspace } from "../src/workspace.ts";
-import { assumptions } from "../src/task.ts";
-import { approve } from "../src/transitions.ts";
+import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
+import { TaskRegistry } from "../src/core/task/registry.ts";
+import { runTool } from "../src/agent/tools/index.ts";
+import type { Workspace } from "../src/core/workspace.ts";
+import { assumptions } from "../src/core/task/task.ts";
+import { approve } from "../src/core/workflow/transitions.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
