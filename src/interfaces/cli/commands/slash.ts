@@ -39,6 +39,8 @@ interface Command {
   /** What to type after the name, as shown in the help. */
   args?: string;
   summary: string;
+  /** Listed on the welcome screen. */
+  featured?: boolean;
   /** Whether the menu offers it now. Always, when absent. */
   offered?(tasks: Tasks): boolean;
   /** What the menu asks after picking it. Undefined when the user dismisses it. */
@@ -79,6 +81,7 @@ const COMMANDS: Command[] = [
   },
   {
     name: "/task",
+    featured: true,
     args: "<id>",
     summary: "open a task",
     offered: ({ open }) => open.length > 0,
@@ -146,6 +149,7 @@ const COMMANDS: Command[] = [
   },
   {
     name: "/board",
+    featured: true,
     summary: "list tasks",
     run({ flow }) {
       for (const { meta } of flow.workspace.registry.list()) flow.ui.print(`${meta.id}  ${meta.blocked ? "blocked" : meta.status}  ${meta.title}`);
@@ -154,19 +158,25 @@ const COMMANDS: Command[] = [
   { name: "/details", summary: "expand the agent's last steps", run: ({ flow, details }) => flow.ui.print(details()) },
   {
     name: "/help",
+    featured: true,
     summary: "how Weldon works",
     run({ flow }) {
       flow.ui.print(help());
       return "repeat-hint";
     },
   },
-  { name: "/quit", summary: "exit", run: () => "quit" },
+  { name: "/quit", summary: "exit", featured: true, run: () => "quit" },
 ];
+
+const usage = ({ name, args }: Command) => (args ? `${name} ${args}` : name);
+
+/** The commands worth knowing from the start. */
+export const featuredCommands = () => COMMANDS.filter((command) => command.featured).map(usage).join("  ");
 
 const find = (name: string) => COMMANDS.find((command) => command.name === name);
 
 function help(): string {
-  const list = COMMANDS.map(({ name, args = "", summary }) => `  ${`${name} ${args}`.padEnd(20)}${summary}`);
+  const list = COMMANDS.map((command) => `  ${usage(command).padEnd(20)}${command.summary}`);
   return `${INTRO}
 
 Type / to pick a command, or write it:

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { styleText } from "node:util";
+import { featuredCommands } from "../commands/slash.ts";
 
 const LOGO = ["██    ██    ██", " ██  ████  ██ ", "  ████  ████  "];
 const FROM = [86, 182, 255] as const;
@@ -34,7 +35,7 @@ const STEPS = [
 
 function box(): string {
   const title = "Get started";
-  const footer = "/help  /board  /task <id>  /quit";
+  const footer = featuredCommands();
   const width = Math.max(footer.length, ...STEPS.map(([, text]) => 13 + text.length)) + 4;
   const edge = (text: string) => styleText("green", text);
   const row = (plain = "", styled = plain) => `${edge("│")}  ${styled}${" ".repeat(width - 2 - plain.length)}${edge("│")}`;
