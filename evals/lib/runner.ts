@@ -2,16 +2,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { runTurn } from "../../src/agent/loop.ts";
-import { approvalNotice, Session } from "../../src/agent/session.ts";
-import { DEFAULT_METHODOLOGY } from "../../src/core/workflow/methodology.ts";
-import type { ModelProvider } from "../../src/agent/model.ts";
-import { FileTaskRegistry } from "../../src/adapters/storage/task-files.ts";
-import { localMachine } from "../../src/adapters/local.ts";
-import { hasSandbox, run, sandboxCommand } from "../../src/adapters/sandbox/sandbox.ts";
-import { assumptions, sections, type Task } from "../../src/core/task/task.ts";
-import type { Workspace } from "../../src/core/workspace.ts";
-import { approveDefinition } from "../../src/core/workflow/transitions.ts";
+import { runTurn } from "../../src/application/agent/loop.ts";
+import { approvalNotice, Session } from "../../src/application/agent/session.ts";
+import { DEFAULT_METHODOLOGY } from "../../src/domain/workflow/methodology.ts";
+import type { ModelProvider } from "../../src/ports/model.ts";
+import { FileTaskRegistry } from "../../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../../src/adapters/out/local.ts";
+import { hasSandbox, run, sandboxCommand } from "../../src/adapters/out/sandbox/sandbox.ts";
+import { assumptions, sections, type Task } from "../../src/domain/task/task.ts";
+import type { Workspace } from "../../src/application/workspace.ts";
+import { approveDefinition } from "../../src/domain/workflow/transitions.ts";
 import { isAmbiguous, type EvalCase } from "../dataset/cases.ts";
 
 export interface Metrics {

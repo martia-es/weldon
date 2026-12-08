@@ -1,26 +1,9 @@
 // `weldon setup`: first-time configuration of the model, the API key and a personal methodology.
-import { serializeMethodology } from "../core/workflow/methodology.ts";
+import { serializeMethodology } from "../domain/workflow/methodology.ts";
 import { buildMethodology } from "./init.ts";
-import type { Prompter } from "./prompter.ts";
-
-/** Port: the user's own configuration, outside any project. */
-export interface UserSettings {
-  /** Where each thing is saved, to tell the user. */
-  paths: { dir: string; keys: string; personal: string };
-  savedKeys(): Record<string, string | undefined>;
-  /** `local` describes a server of the user's own. */
-  saveModel(model: string, local?: { base_url: string; api_key_env?: string }): void;
-  saveKey(name: string, key: string): void;
-  hasPersonalMethodology(): boolean;
-  writePersonalMethodology(content: string): void;
-}
-
-/** Port: what the setup needs to know about models. */
-export interface ModelCatalog {
-  models(providerId: string): readonly { id: string; cost: { input: number; output: number } }[];
-  /** Tries the saved configuration. Returns the error, if any. */
-  test(): Promise<string | undefined>;
-}
+import type { Prompter } from "../ports/prompter.ts";
+import type { ModelCatalog } from "../ports/model-catalog.ts";
+import type { UserSettings } from "../ports/user-settings.ts";
 
 // The first model of each list is the suggested one.
 const PROVIDERS = [

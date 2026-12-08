@@ -1,27 +1,12 @@
 // Offers the next decision as soon as a task is ready for it, and carries it out.
 // The decisions are the human's: nothing here is reachable by the model.
-import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Status, type Task } from "../core/task/task.ts";
-import { approveDefinition, transition } from "../core/workflow/transitions.ts";
+import { allowedFiles, assumptions, criteria, openQuestions, recordAnswer, sections, suggestedAnswers, type Status, type Task } from "../domain/task/task.ts";
+import { approveDefinition, transition } from "../domain/workflow/transitions.ts";
 import { acceptResult, rejectResult, taskDiff, type CheckResult } from "./verify.ts";
-import { activeTask, type Workspace } from "../core/workspace.ts";
-import type { Methodology } from "../core/workflow/methodology.ts";
-import type { Isolation } from "../core/ports.ts";
-
-export interface Option<T> {
-  value: T;
-  label: string;
-  hint?: string;
-}
-
-/** Port: how the human is shown things and asked to decide. */
-export interface FlowUI {
-  print(text: string): void;
-  /** Breaks long lines to fit where they are shown. */
-  wrap(text: string): string;
-  /** Undefined when the user dismisses the menu. */
-  choose<T>(question: string, options: Option<T>[]): Promise<T | undefined>;
-  input(question: string): Promise<string | undefined>;
-}
+import { activeTask, type Workspace } from "./workspace.ts";
+import type { Methodology } from "../domain/workflow/methodology.ts";
+import type { FlowUI } from "../ports/flow-ui.ts";
+import type { Isolation } from "../ports/machine.ts";
 
 export interface FlowDeps {
   workspace: Workspace;

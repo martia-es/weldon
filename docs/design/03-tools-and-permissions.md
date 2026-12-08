@@ -30,9 +30,19 @@ Restricting writes to the project is stricter than the first agreed version (202
 
 If no sandbox is available, `bash` asks the human before each command.
 
+## Network
+
+Sandboxed commands have no network beyond this machine. The methodology setting `network` controls it, and the model cannot change it:
+
+| Value | Who may use the network |
+| --- | --- |
+| `none` | Nobody. |
+| `setup` (default) | The worktree `setup` command, until the task has commits. |
+| `all` | Every command, check and commit hook. |
+
 ## Limits
 
 - The model can change tests or scripts that the checks run. The human reviews the diff before approving the result.
-- The sandbox does not restrict network access or reads in the first release.
-- It guards against mistakes and simple tampering, not a determined attacker: local services such as Docker remain reachable.
+- The sandbox does not restrict reads in the first release.
+- It guards against mistakes and simple tampering, not a determined attacker: services on localhost remain reachable.
 - Apple marks `sandbox-exec` as deprecated; it still works and may need replacing.

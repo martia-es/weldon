@@ -4,12 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { runTool } from "../src/agent/tools/index.ts";
-import type { Workspace } from "../src/core/workspace.ts";
-import { isolation } from "../src/adapters/git/worktree.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { runTool } from "../src/application/agent/tools/index.ts";
+import type { Workspace } from "../src/application/workspace.ts";
+import { isolation } from "../src/adapters/out/git/worktree.ts";
 
 function setup() {
   const root = join(mkdtempSync(join(tmpdir(), "weldon-")), "app");
@@ -89,4 +89,22 @@ test("the agent commits in the worktree under the sandbox, not in the project", 
   assert.match(await runTool(workspace, "git_commit", { message: "work" }), /Committed/);
   assert.equal(git(workspace.root, "log", "-1", "--format=%s"), "work");
   assert.equal(git(root, "log", "-1", "--format=%s"), "start");
+});
+
+test("the setup may use the network until the task has commits, and the model's commands may not", async () => {
+  const { root, registry, workspace, id } = setup();
+  const asked: [string, boolean | undefined][] = [];
+  workspace.runner = { run: async ({ action, allowNetwork }) => (asked.push([action, allowNetwork]), { code: 0, output: "" }) };
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "npm ci" };
+  const trees = isolation(workspace, root, "local");
+  await trees.isolate(id);
+  trees.deliver(id);
+  const task = registry.load(id);
+  task.meta.commits.push("abc");
+  registry.save(task);
+  await trees.isolate(id);
+  task.meta.status = "in_progress";
+  registry.save(task);
+  await runTool(workspace, "bash", { command: "true", allowNetwork: true });
+  assert.deepEqual(asked, [["setup", true], ["setup", false], ["command", false]]);
 });

@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runInit } from "../src/application/init.ts";
-import { piCatalog } from "../src/adapters/model/pi-ai.ts";
-import { projectSetup } from "../src/adapters/storage/project-setup.ts";
-import { userSettings } from "../src/adapters/storage/user-settings.ts";
-import { loadMethodology } from "../src/adapters/storage/methodology-file.ts";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import type { Prompter } from "../src/application/prompter.ts";
+import { piCatalog } from "../src/adapters/out/model/pi-ai.ts";
+import { projectSetup } from "../src/adapters/out/storage/project-setup.ts";
+import { userSettings } from "../src/adapters/out/storage/user-settings.ts";
+import { loadMethodology } from "../src/adapters/out/storage/methodology-file.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import type { Prompter } from "../src/ports/prompter.ts";
 import { runSetup } from "../src/application/setup.ts";
 
 const setup = (prompt: Prompter, home: string) => runSetup(prompt, userSettings(home), piCatalog(home));

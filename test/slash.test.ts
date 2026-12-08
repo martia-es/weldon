@@ -3,12 +3,12 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import type { Workspace } from "../src/core/workspace.ts";
-import { pickCommand, runCommand, type CommandContext } from "../src/interfaces/cli/commands/slash.ts";
-import type { Menus } from "../src/interfaces/cli/ui/terminal.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import type { Workspace } from "../src/application/workspace.ts";
+import { pickCommand, runCommand, type CommandContext } from "../src/adapters/in/cli/commands/slash.ts";
+import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
 
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -22,13 +22,22 @@ function setup(answers: string[] = []) {
     input: async () => answers.shift(),
     search: async () => answers.shift(),
   };
+  const model = {
+    name: "a/one",
+    provider: { stream: async function* () {} },
+    available: async () => ["a/one", "b/two"],
+    async use(name: string) {
+      this.name = name;
+    },
+  };
   const context = (): CommandContext => ({
     flow: { workspace, ui: menus, by: "tester", turn: async () => false, checks: async () => [] },
     session: { add: (message) => noted.push(message) },
+    model,
     task: workspace.activeTaskId ? workspace.registry.load(workspace.activeTaskId) : undefined,
     details: () => "steps",
   });
-  return { workspace, menus, printed, noted, context };
+  return { workspace, menus, printed, noted, context, model };
 }
 
 test("a command that changes a task tells the user and the model", async () => {
@@ -61,9 +70,17 @@ test("the menu offers what makes sense now, and the help lists every command", a
   const { workspace, menus, printed, context } = setup();
   let offered: string[] = [];
   await pickCommand(workspace, { ...menus, search: async (_, options) => ((offered = options.map((o) => o.value)), undefined) });
-  assert.deepEqual(offered, ["/board", "/details", "/help", "/quit"]);
+  assert.deepEqual(offered, ["/board", "/model", "/details", "/help", "/quit"]);
   await runCommand("/help", context());
   for (const name of ["/approve", "/reject", "/task", "/block", "/unblock", "/cancel", "/reopen", ...offered]) {
     assert.match(printed.join("\n"), new RegExp(`\n  ${name} `));
   }
+});
+
+test("the model is changed by name or from a list", async () => {
+  const { model, context } = setup(["a/one"]);
+  await runCommand("/model b/two", context());
+  assert.equal(model.name, "b/two");
+  await runCommand("/model", context());
+  assert.equal(model.name, "a/one");
 });

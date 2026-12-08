@@ -17,6 +17,8 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 - Commits linked to their task and session.
 - Blocking, cancelling and reopening tasks, by you or by the agent (it asks before cancelling).
 - Resuming past conversations.
+- Project conventions read from `AGENTS.md`, or else `CLAUDE.md`.
+- Changing the model during a conversation with `/model`, and tokens and estimated cost in the status line.
 - Context compaction: when a conversation nears the model limit, older messages are summarized. The full transcript stays on disk.
 - Verification that runs the project's checks, shows the diff and records your acceptance.
 - Evals (491 cases in Spanish and English) and a GEPA prompt optimizer.
@@ -30,7 +32,7 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 **Known limits**
 
 - The agent sometimes asks about clear requests, and sometimes decides something it should have asked. Read the assumptions and the diff before approving.
-- The sandbox does not restrict network access.
+- Sandboxed commands can still reach services on this machine, so a local proxy would give them internet access.
 - The optimizer has only been tested against a fake model; the current prompt was tuned by hand.
 
 The working name is **Weldon**, with `weldon` as the proposed command. The directory remains `Weldone Agent`, as requested. The initial search did not identify a coding agent with the same name, but does not establish trademark, domain, or package availability.
@@ -89,7 +91,12 @@ Each task is built on its own branch (`weldon/<id>-<title>`), starting from your
 ```yaml
 delivery: pr      # push and open a PR with `gh` on accept; "local" keeps the branch; "none" builds in place
 setup: npm ci     # optional, prepares each new worktree
+network: setup    # none | setup | all
 ```
+
+Sandboxed commands have no network beyond this machine (localhost works). With `network: setup`, the default, only the `setup` command may use it, until the task has commits; `all` lets every command, check and commit hook use it; `none` blocks it everywhere. The agent cannot change this setting.
+
+The pull request description summarizes what was asked, what was decided, the acceptance criteria and the checks that passed. Secrets and local paths are filtered by pattern, which can miss some: review it before sharing.
 
 After accepting, the worktree is removed; the branch stays. If publishing fails, or there is uncommitted work, the worktree is kept. The push skips Git hooks, which could run code outside the sandbox.
 
@@ -173,21 +180,20 @@ Results are written to `evals/results/`, which is not versioned.
 
 | Path | Content |
 | --- | --- |
-| `src/agent/loop.ts` | Agent loop and instructions. |
-| `src/agent/tools/` | Tools offered to the model, by task state. |
-| `src/agent/model.ts` | Model port; `src/adapters/model/` implements it with pi-ai. |
-| `src/agent/session.ts` | Conversation and its storage port. |
-| `src/adapters/storage/` | Tasks, sessions and methodology on disk. |
-| `src/core/task/` | Task format and the storage port. |
-| `src/core/workflow/` | Gates and state changes. |
-| `src/core/ports.ts` | Ports for files, Git, commands and worktrees. |
+| `src/domain/task/` | Task format. |
+| `src/domain/workflow/` | Gates and state changes. |
+| `src/ports/` | Interfaces for tasks, sessions, model, files, Git, commands and the user. |
 | `src/application/` | Approval flow, commits, checks, and the setup and init wizards. |
-| `src/adapters/` | Git, sandbox and file access. |
-| `src/interfaces/cli/main.ts` | Entry point: subcommands and wiring. |
-| `src/interfaces/cli/repl.ts` | Line interface loop. |
-| `src/interfaces/cli/guide.ts` | Help and next-step texts. |
-| `src/interfaces/cli/commands/` | The `/` commands and `--resume`. |
-| `src/interfaces/cli/ui/` | Terminal input and output. |
+| `src/application/agent/loop.ts` | Agent loop and instructions. |
+| `src/application/agent/tools/` | Tools offered to the model, by task state. |
+| `src/adapters/out/storage/` | Tasks, sessions and methodology on disk. |
+| `src/adapters/out/model/` | Model access with pi-ai. |
+| `src/adapters/out/` | Git, sandbox and file access. |
+| `src/adapters/in/cli/main.ts` | Entry point: subcommands and wiring. |
+| `src/adapters/in/cli/repl.ts` | Line interface loop. |
+| `src/adapters/in/cli/guide.ts` | Help and next-step texts. |
+| `src/adapters/in/cli/commands/` | The `/` commands and `--resume`. |
+| `src/adapters/in/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |
 | `test/` | Tests. |
 

@@ -1,7 +1,8 @@
 // Verification and acceptance. Run by the harness for the human; none of this is a model tool.
-import { addHistory, criteria, replaceSection, sections, type Task } from "../core/task/task.ts";
-import { approve, transition, type TransitionResult } from "../core/workflow/transitions.ts";
-import { revision, type Workspace } from "../core/workspace.ts";
+import { addHistory, criteria, replaceSection, sections, type Task } from "../domain/task/task.ts";
+import { approve, transition, type TransitionResult } from "../domain/workflow/transitions.ts";
+import { allowsNetwork } from "../domain/workflow/methodology.ts";
+import { revision, type Workspace } from "./workspace.ts";
 
 export interface CheckResult {
   check: string;
@@ -33,6 +34,7 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
   for (const [check, command] of Object.entries(workspace.methodology.checks)) {
     const { code, output } = await workspace.runner.run({
       argv: ["/bin/bash", "-c", command], cwd: workspace.root, signal, timeoutMs: CHECK_TIMEOUT_MS, question: `Run without sandbox?\n${command}`, action: "check",
+      allowNetwork: allowsNetwork(workspace.methodology),
     });
     results.push({ check, command, passed: code === 0, output });
     const current = workspace.registry.load(id);

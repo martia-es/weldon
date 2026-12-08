@@ -4,12 +4,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { hasSandbox, sandboxCommand } from "../src/adapters/sandbox/sandbox.ts";
-import { allowedTools, runTool } from "../src/agent/tools/index.ts";
-import type { Workspace } from "../src/core/workspace.ts";
+import { allowsNetwork, DEFAULT_METHODOLOGY, parseMethodology, serializeMethodology } from "../src/domain/workflow/methodology.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox.ts";
+import { allowedTools, runTool } from "../src/application/agent/tools/index.ts";
+import type { Workspace } from "../src/application/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -86,7 +86,7 @@ test("listing and searching skip Weldon state", async () => {
   const { call, edit } = setup();
   await edit("src/hello.txt", "Greeting\n");
   assert.equal(await call("list_files", {}), "human.txt\nsrc/hello.txt");
-  assert.equal(await call("search", { text: "Greeting" }), "src/hello.txt:1: Greeting");
+  assert.equal(await call("search", { pattern: "Greeting" }), "src/hello.txt:1: Greeting");
 });
 
 test("git_commit links the task and leaves earlier work alone", async () => {
@@ -114,4 +114,39 @@ test("sandboxed commands cannot read the key file", { skip: !hasSandbox() }, () 
   writeFileSync(join(home, ".weldon/.env"), "ANTHROPIC_API_KEY=secret-value\n");
   const argv = sandboxCommand(home, ["/bin/cat", ".weldon/.env"], { home });
   assert.throws(() => execFileSync(argv[0]!, argv.slice(1), { cwd: home, stdio: "pipe" }), /not permitted/);
+});
+
+// 192.0.2.1 is reserved for documentation: a blocked connection fails at once, and nothing real is ever contacted.
+const external = `node -e 'const s = require("net").connect(80, "192.0.2.1"); s.on("error", (e) => { console.log(e.code); process.exit() }); setTimeout(() => { console.log("not blocked"); process.exit() }, 300)'`;
+
+test("sandboxed commands only reach this machine unless the user allows more", { skip: !hasSandbox() }, async () => {
+  const { workspace, call } = setup();
+  assert.match(await call("bash", { command: external }), /EPERM/);
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, network: "setup" };
+  assert.match(await call("bash", { command: external }), /EPERM/);
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, network: "all" };
+  assert.doesNotMatch(await call("bash", { command: external }), /EPERM/);
+});
+
+test("tests can still use localhost and their own sockets without network", { skip: !hasSandbox() }, async () => {
+  const { root, call } = setup();
+  writeFileSync(join(root, "local.cjs"), `
+    const net = require("net");
+    const check = (...where) => new Promise((done, fail) => {
+      const server = net.createServer((c) => c.end("ok")).on("error", fail).listen(...where, () => {
+        const at = server.address();
+        const client = typeof at === "string" ? net.connect(at) : net.connect(at.port, where[1] ?? "localhost");
+        client.on("error", fail).on("data", () => { client.destroy(); server.close(done); });
+      });
+    });
+    check(0).then(() => check(0, "127.0.0.1")).then(() => check(0, "::1")).then(() => check("t.sock")).then(() => console.log("all reachable"));
+  `);
+  assert.match(await call("bash", { command: "node local.cjs" }), /all reachable/);
+});
+
+test("the network setting is validated, kept, and gives setup network only before the model writes", () => {
+  const text = serializeMethodology({ ...DEFAULT_METHODOLOGY, network: "all" });
+  assert.equal(parseMethodology(text).network, "all");
+  assert.throws(() => parseMethodology(text.replace("network: all", "network: yes")), /unknown network/);
+  assert.deepEqual([allowsNetwork({}), allowsNetwork({}, true), allowsNetwork({ network: "none" }, true), allowsNetwork({ network: "all" })], [false, true, false, true]);
 });

@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn } from "../src/agent/loop.ts";
-import { sessionFile } from "../src/adapters/storage/session-files.ts";
-import { Session } from "../src/agent/session.ts";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { piProvider } from "../src/adapters/model/pi-ai.ts";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { runTool } from "../src/agent/tools/index.ts";
-import type { Workspace } from "../src/core/workspace.ts";
+import { runTurn } from "../src/application/agent/loop.ts";
+import { sessionFile } from "../src/adapters/out/storage/session-files.ts";
+import { Session } from "../src/application/agent/session.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { runTool } from "../src/application/agent/tools/index.ts";
+import type { Workspace } from "../src/application/workspace.ts";
 
 function workspaceAt(root: string): Workspace {
   return { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
@@ -55,4 +55,17 @@ test("long files are read in parts, saying so", async () => {
   assert.ok(next > 1);
   const second = await runTool(workspaceAt(root), "read_file", { path: "long.txt", offset: next });
   assert.ok(second.startsWith(`line ${next}\n`));
+});
+
+test("search takes patterns and skips ignored and secret files", async () => {
+  const root = mkdtempSync(join(tmpdir(), "weldon-"));
+  writeFileSync(join(root, ".gitignore"), "dist.js\n");
+  writeFileSync(join(root, "a.js"), "const one = 1;\nlet two = 2;\n");
+  writeFileSync(join(root, "dist.js"), "const built = 1;\n");
+  writeFileSync(join(root, ".env"), "const SECRET=1\n");
+  const workspace = workspaceAt(root);
+  assert.equal(await runTool(workspace, "search", { pattern: "^(const|let) " }), "a.js:1: const one = 1;\na.js:2: let two = 2;");
+  assert.equal(await runTool(workspace, "search", { pattern: "absent" }), "No matches");
+  await assert.rejects(runTool(workspace, "search", { pattern: "(" }), /Search failed/);
+  assert.equal(await runTool(workspace, "read_file", { path: "a.js", offset: 2, limit: 1 }), "let two = 2;");
 });

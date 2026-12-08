@@ -10,13 +10,13 @@ The agreement is to build an independent harness. Libraries may be reused for mo
 
 | Folder | Holds | May depend on |
 | --- | --- | --- |
-| `src/core/` | Tasks, methodology and gates, and the ports for the machine. | Nothing outside it. |
-| `src/application/` | Use cases: approval flow, commits, checks, setup and init. | `core` |
-| `src/agent/` | Conversation, agent loop, tools, and the model and session ports. | `core`, `application` |
-| `src/adapters/` | Implementations of the ports: disk, Git, sandbox, model. | Everything above |
-| `src/interfaces/cli/` | The terminal; `main.ts` builds the adapters and wires them. | Everything |
+| `src/domain/` | Tasks, methodology and gates. | Nothing outside it. |
+| `src/ports/` | Every interface the application needs from outside. | `domain` |
+| `src/application/` | Use cases: approval flow, commits, checks, setup and init. `agent/` holds the conversation, loop and tools. | `domain`, `ports` |
+| `src/adapters/in/` | What drives Weldon: the terminal. `cli/main.ts` builds the adapters and wires them. | Everything |
+| `src/adapters/out/` | Implementations of the ports: disk, Git, sandbox, model. | `domain`, `ports`, `application` |
 
-Follow SOLID as far as practical. A new need from outside is first a port (an interface where it is used), then an adapter. `test/architecture.test.ts` fails when `core`, `application` or `agent` import an adapter, the interface, or the filesystem.
+Follow SOLID as far as practical. A new need from outside is first a port in `src/ports/`, then an adapter. `test/architecture.test.ts` fails when a dependency points outwards.
 
 ## Proposed responsibilities
 

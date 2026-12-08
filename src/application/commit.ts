@@ -1,5 +1,6 @@
-import { allowedFiles, fileAllowed, outOfScope, type Task } from "../core/task/task.ts";
-import type { Workspace } from "../core/workspace.ts";
+import { allowedFiles, fileAllowed, outOfScope, type Task } from "../domain/task/task.ts";
+import { allowsNetwork } from "../domain/workflow/methodology.ts";
+import type { Workspace } from "./workspace.ts";
 
 export async function gitCommit(workspace: Workspace, task: Task, message: string, signal?: AbortSignal): Promise<string> {
   const { repository } = workspace;
@@ -16,7 +17,7 @@ export async function gitCommit(workspace: Workspace, task: Task, message: strin
   if (outside.length) throw new Error(outOfScope(outside, allowed));
 
   const full = `${message.trim()}\n\nWeldon-Task: ${task.meta.id}\nWeldon-Session: ${workspace.sessionId}`;
-  const { code, output } = await repository.commit(top, files, full, signal);
+  const { code, output } = await repository.commit(top, files, full, { signal, allowNetwork: allowsNetwork(workspace.methodology) });
   if (code !== 0) throw new Error(`Commit failed\n${output}`);
 
   const hash = repository.head(top)!;

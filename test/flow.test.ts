@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { advance } from "../src/application/flow.ts";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { openQuestions, replaceSection } from "../src/core/task/task.ts";
-import type { Workspace } from "../src/core/workspace.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { openQuestions, replaceSection } from "../src/domain/task/task.ts";
+import type { Workspace } from "../src/application/workspace.ts";
 
 function setup(...answers: string[]) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));

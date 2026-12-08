@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, symlinkSync } from "node:fs";
+import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn } from "../src/agent/loop.ts";
-import { Session } from "../src/agent/session.ts";
-import { DEFAULT_METHODOLOGY } from "../src/core/workflow/methodology.ts";
-import { piProvider } from "../src/adapters/model/pi-ai.ts";
-import { FileTaskRegistry } from "../src/adapters/storage/task-files.ts";
-import { localMachine } from "../src/adapters/local.ts";
-import { runTool } from "../src/agent/tools/index.ts";
-import type { Workspace } from "../src/core/workspace.ts";
+import { runTurn } from "../src/application/agent/loop.ts";
+import { Session } from "../src/application/agent/session.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { runTool } from "../src/application/agent/tools/index.ts";
+import type { Workspace } from "../src/application/workspace.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -92,4 +92,16 @@ test("update_task cannot forge history and reads stay inside the project", async
   await runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- [ ] Links expire." });
   symlinkSync("/etc/hosts", join(root, "link"));
   await assert.rejects(runTool(workspace, "read_file", { path: "link" }), /outside/);
+});
+
+test("the model receives the project conventions, and usage is added up", async () => {
+  const { root, faux, session, run } = setup();
+  writeFileSync(join(root, "CLAUDE.md"), "Use tabs.");
+  writeFileSync(join(root, "AGENTS.md"), "Use spaces.");
+  let system = "";
+  faux.setResponses([(context) => ((system = JSON.stringify(context)), fauxAssistantMessage("ok"))]);
+  await run();
+  assert.match(system, /From AGENTS\.md/);
+  assert.doesNotMatch(system, /Use tabs/);
+  assert.ok(session.usage().tokens > 0);
 });

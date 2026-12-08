@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { INSTRUCTIONS } from "../src/agent/loop.ts";
-import { loadProvider } from "../src/adapters/model/pi-ai.ts";
+import { INSTRUCTIONS } from "../src/application/agent/prompt.ts";
+import { loadProvider } from "../src/adapters/out/model/pi-ai.ts";
 import { CASES } from "./dataset/cases.ts";
 import { runCase, type CaseResult } from "./lib/runner.ts";
 
