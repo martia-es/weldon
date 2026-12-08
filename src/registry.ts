@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseTask, serializeTask, TEMPLATE_SECTIONS, type Task, type TaskType } from "./task.ts";
+import { isClosed, parseTask, serializeTask, TEMPLATE_SECTIONS, type Task, type TaskType } from "./task.ts";
 
 const TEMPLATE = TEMPLATE_SECTIONS.map((title) => `## ${title}\n`).join("\n");
 
@@ -44,20 +44,20 @@ export class TaskRegistry {
     return parseTask(readFileSync(path, "utf8"));
   }
 
-  /** Writes atomically. Done tasks live in the archive. */
+  /** Writes atomically. Closed tasks live in the archive. */
   save(task: Task): void {
-    const done = task.meta.status === "done";
+    const closed = isClosed(task.meta.status);
     const name = `${task.meta.id}.md`;
-    const target = join(done ? this.archive : this.dir, name);
+    const target = join(closed ? this.archive : this.dir, name);
     mkdirSync(this.archive, { recursive: true });
     writeFileSync(`${target}.tmp`, serializeTask(task));
     renameSync(`${target}.tmp`, target);
-    rmSync(join(done ? this.dir : this.archive, name), { force: true });
+    rmSync(join(closed ? this.dir : this.archive, name), { force: true });
   }
 
-  /** Active tasks only; pass `includeDone` to read the archive too. */
-  list(includeDone = false): Task[] {
-    const ids = [...this.ids(this.dir), ...(includeDone ? this.ids(this.archive) : [])];
+  /** Open tasks only; pass `includeClosed` to read the archive too. */
+  list(includeClosed = false): Task[] {
+    const ids = [...this.ids(this.dir), ...(includeClosed ? this.ids(this.archive) : [])];
     return ids.sort().map((id) => this.load(id));
   }
 

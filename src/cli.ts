@@ -8,13 +8,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { styleText } from "node:util";
-import { listSessions, runTurn, Session } from "./agent.ts";
+import { listSessions, notice, runTurn, Session } from "./agent.ts";
 import { logo, welcome } from "./banner.ts";
 import { dirtyFiles } from "./code-tools.ts";
 import { advance, readyToApprove, reject, type FlowDeps } from "./flow.ts";
 import { commands, HELP, nextStep, placeholder } from "./guide.ts";
 import { runInit } from "./init.ts";
 import { boxedQuestion } from "./input-box.ts";
+import { block, cancel, reopen, unblock } from "./lifecycle.ts";
 import { loadMethodology } from "./methodology.ts";
 import * as clack from "@clack/prompts";
 import { terminalPrompter, type Option } from "./prompt.ts";
@@ -22,7 +23,7 @@ import { loadProvider } from "./provider.ts";
 import { TaskRegistry } from "./registry.ts";
 import { history, reply } from "./render.ts";
 import { runSetup } from "./setup.ts";
-import { openQuestions, serializeTask } from "./task.ts";
+import { openQuestions, isClosed, serializeTask } from "./task.ts";
 import { activate, activeTask, type Workspace } from "./workspace.ts";
 import { runChecks } from "./verify.ts";
 import { isolation } from "./worktree.ts";
@@ -178,15 +179,33 @@ const flow: FlowDeps = {
   },
 };
 
+const closed = () => workspace.registry.list(true).filter((t) => isClosed(t.meta.status));
+
+/** Records a command in the transcript, so the model knows about it. */
+function report(result: string): void {
+  console.log(result);
+  session.add(notice(`The user ran a command: ${result}`));
+}
+
 /** The command menu, plus whatever argument the chosen command needs. Empty when dismissed. */
 async function pickCommand(): Promise<string> {
   const task = activeTask(workspace);
   const tasks = workspace.registry.list();
-  const command = await menu<string>(() => clack.autocomplete<string>({ message: "Command", options: commands(task, tasks.length) }));
+  const command = await menu<string>(() => clack.autocomplete<string>({ message: "Command", options: commands(task, tasks.length, closed().length, tasks.filter((t) => t.meta.blocked).length) }));
   if (command === "/task") {
     const options = tasks.map((t) => ({ value: t.meta.id, label: `${t.meta.id}  ${t.meta.title}`, hint: t.meta.status }));
     const id = await menu<string>(() => clack.select<string>({ message: "Which task?", options }));
     return id ? `/task ${id}` : "";
+  }
+  if (command === "/unblock" || command === "/reopen") {
+    const found = command === "/unblock" ? tasks.filter((t) => t.meta.blocked) : closed();
+    const options = found.map((t) => ({ value: t.meta.id, label: `${t.meta.id}  ${t.meta.title}`, hint: t.meta.status }));
+    const id = await menu<string>(() => clack.select<string>({ message: "Which task?", options }));
+    return id ? `${command} ${id}` : "";
+  }
+  if (command === "/block" || command === "/cancel") {
+    const why = await menu<string>(() => clack.text({ message: "Why?" }));
+    return why?.trim() ? `${command} ${why.trim()}` : "";
   }
   if (command === "/reject") {
     const why = await menu<string>(() => clack.text({ message: "What is wrong?" }));
@@ -221,6 +240,34 @@ for (;;) {
       activate(workspace, argument ?? "");
       console.log(serializeTask(activeTask(workspace)!));
       await advance(flow);
+    } else if (command === "/block") {
+      const why = input.slice(command.length).trim();
+      if (!task || !why) console.log("Usage, with an open task: /block <reason>");
+      else {
+        const until = await flow.ui.input("What would unblock it?");
+        if (until?.trim()) report(block(workspace, task.meta.id, why, until.trim()));
+      }
+    } else if (command === "/unblock") {
+      const id = argument ?? task?.meta.id;
+      if (!id) console.log("Usage: /unblock <id>");
+      else {
+        report(unblock(workspace, id));
+        activate(workspace, id);
+        await advance(flow);
+      }
+    } else if (command === "/cancel") {
+      const why = input.slice(command.length).trim();
+      if (!task || !why) console.log("Usage, with an open task: /cancel <reason>");
+      else report(cancel(workspace, task.meta.id, why));
+    } else if (command === "/reopen") {
+      if (!argument) console.log("Usage: /reopen <id>");
+      else {
+        const why = input.split(/\s+/).slice(2).join(" ") || (await flow.ui.input("Why reopen it?"))?.trim();
+        if (why) {
+          report(reopen(workspace, argument, why));
+          activate(workspace, argument);
+        }
+      }
     } else if (command === "/reject") {
       const why = input.slice("/reject".length).trim();
       if (task?.meta.status !== "verify" || !why) console.log("Usage, with a task in verify: /reject <reason>");

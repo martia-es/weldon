@@ -13,16 +13,21 @@ How Weldon works: you describe a change, agree on what "done" means, and only th
 
 Type / to pick a command.
 Commands: /board (list tasks)  /task <id> (open one)  /help  /quit  Ctrl+C (stop a reply)
+          /block <reason>  /unblock [id]  /cancel <reason>  /reopen <id>
 Ctrl+O or /details expands the steps the agent took.
 If you dismissed a menu, /approve brings it back.`;
 
 /** Commands that make sense now, for the menu that opens with "/". */
-export function commands(task: Task | undefined, openTasks: number): { value: string; label: string }[] {
+export function commands(task: Task | undefined, openTasks: number, closedTasks = 0, blockedTasks = 0): { value: string; label: string }[] {
   const status = task?.meta.status;
   const all: [string, string, boolean][] = [
-    ["/approve", "review and decide on the current task", status === "definition" || status === "todo" || status === "verify"],
+    ["/approve", "review and decide on the current task", !task?.meta.blocked && (status === "definition" || status === "todo" || status === "verify")],
     ["/reject", "send the result back with a reason", status === "verify"],
     ["/task", "open a task", openTasks > 0],
+    ["/block", "stop the current task until something happens", !task?.meta.blocked && !!status && !["backlog", "done", "cancelled"].includes(status)],
+    ["/unblock", "resume a blocked task", blockedTasks > 0],
+    ["/cancel", "drop the current task", !!status && status !== "done" && status !== "cancelled"],
+    ["/reopen", "bring back a done or cancelled task", closedTasks > 0],
     ["/board", "list tasks", true],
     ["/details", "expand the agent's last steps", true],
     ["/help", "how Weldon works", true],
@@ -40,6 +45,7 @@ export function placeholder(task: Task | undefined): string {
     in_progress: "continue",
     verify: "/approve to review",
     done: "Describe the next thing you need",
+    cancelled: "Describe the next thing you need",
   };
   return task ? examples[task.meta.status] : 'Try "reject empty passwords in the login form"';
 }
@@ -50,7 +56,7 @@ export function nextStep(task: Task | undefined, methodology: Methodology, openT
     const resume = openTasks > 0 ? ` Or resume one of your ${openTasks} open tasks: /board, then /task <id>.` : "";
     return `Describe what you want to build or fix, e.g. "the login form should reject empty passwords".${resume}`;
   }
-  if (task.meta.blocked) return `This task is blocked: ${task.meta.blocked.reason}`;
+  if (task.meta.blocked) return `This task is blocked: ${task.meta.blocked.reason}. Once ${task.meta.blocked.unblock_when}, type /unblock.`;
   switch (task.meta.status) {
     case "backlog":
       return 'The need is captured. Type "define it" to work out the details together.';
@@ -69,5 +75,7 @@ export function nextStep(task: Task | undefined, methodology: Methodology, openT
       return "Waiting for your review. Type /approve to run the checks and accept or reject.";
     case "done":
       return "This task is done. Describe the next thing you need.";
+    case "cancelled":
+      return `This task is cancelled. /reopen ${task.meta.id} brings it back.`;
   }
 }

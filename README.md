@@ -15,14 +15,15 @@ Early version: one full journey works, from a need to an accepted change. Weldon
 - A definition conversation that records open questions; a task with unanswered questions cannot be approved.
 - Code changes only in In Progress, limited to the files listed in the task, with commands sandboxed on macOS.
 - Commits linked to their task and session.
+- Blocking, cancelling and reopening tasks, by you or by the agent (it asks before cancelling).
+- Resuming past conversations.
 - Verification that runs the project's checks, shows the diff and records your acceptance.
 - Evals (491 cases in Spanish and English) and a GEPA prompt optimizer.
 
 **Not implemented yet**
 
 - The terminal interface designed with Ink; the current one is a temporary line interface.
-- Resuming sessions and context compaction.
-- Commands to block or unblock a task, and to cancel or reopen one.
+- Context compaction.
 - Goals and requirements as records of their own.
 - MCP tools, and a sandbox for Linux (there, each command asks for confirmation).
 
@@ -79,7 +80,7 @@ A full journey:
 2. When the definition is ready, choose **Approve and build**. The agent edits, commits and moves the task to Verify.
 3. Weldon runs the checks, shows the diff and asks you to **Accept** (Done) or **Reject** with a reason.
 
-Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
+Type `/` to pick a command from a menu. If you dismiss a menu (Esc), `/approve` brings it back. Other commands: `/block <reason>`, `/unblock [id]`, `/cancel <reason>`, `/reopen <id>`, `/help`, `/board`, `/task T-0001`, `/quit`. Ctrl+C cancels a running response. The agent's intermediate steps are collapsed; Ctrl+O or `/details` expands them. Weldon also shows a `Next:` line saying what it expects from you.
 
 ### Worktrees and delivery
 

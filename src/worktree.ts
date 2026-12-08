@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { dirtyFiles } from "./code-tools.ts";
 import { hasSandbox, run, sandboxCommand } from "./sandbox.ts";
-import type { Task } from "./task.ts";
+import { isClosed, type Task } from "./task.ts";
 import { activeTask, type Workspace } from "./workspace.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
@@ -27,7 +27,9 @@ function locate(main: string, id: string): { tree: string; folder: string } {
 
 function branchName(task: Task): string {
   const slug = task.meta.title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `weldon/${task.meta.id}-${slug.slice(0, 40).replace(/-$/, "")}`;
+  // A reopened task that was delivered needs a branch of its own.
+  const again = task.meta.reopened ? `-r${task.meta.reopened.times}` : "";
+  return `weldon/${task.meta.id}-${slug.slice(0, 40).replace(/-$/, "")}${again}`;
 }
 
 export interface Isolation {
@@ -58,7 +60,10 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
 
   const sync = () => {
     const task = activeTask(workspace);
-    if (task?.meta.branch && task.meta.status !== "done") {
+    const status = task?.meta.status;
+    // In definition a missing worktree is left for `isolate`, which also runs the setup.
+    const wanted = task?.meta.branch && !isClosed(status!) && (status === "in_progress" || status === "verify" || existsSync(locate(main, task.meta.id).tree));
+    if (wanted) {
       workspace.root = attach(task);
       workspace.baseline = baselines.get(workspace.root) ?? new Set();
     } else {
@@ -66,6 +71,23 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
       workspace.baseline = projectBaseline;
     }
   };
+
+  /** Removes the worktree unless it holds uncommitted work. The branch always stays. */
+  const release = (id: string) => {
+    const { tree, folder } = locate(main, id);
+    const ignored = baselines.get(folder);
+    if (workspace.root === folder) {
+      workspace.root = main;
+      workspace.baseline = projectBaseline;
+    }
+    if (!existsSync(tree)) return "";
+    const pending = dirtyFiles(tree).filter((file) => !ignored?.has(file));
+    if (pending.length) return `\nKept ${tree}: it has uncommitted changes (${pending.join(", ")}).`;
+    git(main, "worktree", "remove", "--force", tree);
+    return "\nRemoved the worktree.";
+  };
+  workspace.sync = sync;
+  workspace.release = release;
 
   return {
     sync,
@@ -99,16 +121,7 @@ export function isolation(workspace: Workspace, main: string, mode: "pr" | "loca
       const { branch, base } = task.meta;
       if (!branch) return "";
       const { tree } = locate(main, id);
-      const ignored = baselines.get(workspace.root);
-      workspace.root = main;
-      workspace.baseline = projectBaseline;
-      const remove = () => {
-        if (!existsSync(tree)) return "";
-        const pending = dirtyFiles(tree).filter((file) => !ignored?.has(file));
-        if (pending.length) return `\nKept ${tree}: it has uncommitted changes (${pending.join(", ")}).`;
-        git(main, "worktree", "remove", "--force", tree);
-        return "\nRemoved the worktree.";
-      };
+      const remove = () => release(id);
       if (mode === "local" || !git(main, "remote")) {
         const why = mode === "pr" ? "There is no Git remote, so nothing was pushed. " : "";
         return `${why}The work is in branch ${branch}: git merge ${branch}${remove()}`;

@@ -54,6 +54,21 @@ test("tools outside the allowed list are rejected", async () => {
   assert.deepEqual(results().map((r) => r.isError), [true, true]);
 });
 
+test("the agent blocks a task to do another first, and cancels only if the user confirms", async () => {
+  const { workspace } = setup();
+  await runTool(workspace, "create_task", { title: "Recovery", type: "feature" });
+  await runTool(workspace, "request_transition", { to: "definition" });
+  await runTool(workspace, "block_task", { reason: "needs email", unblock_when: "email works" });
+  assert.match(await runTool(workspace, "create_task", { title: "Email", type: "feature" }), /now active/);
+  await runTool(workspace, "unblock_task", { id: "T-0001" });
+  workspace.confirm = async () => false;
+  await assert.rejects(runTool(workspace, "cancel_task", { id: "T-0002", reason: "x" }), /did not allow/);
+  workspace.confirm = async () => true;
+  await runTool(workspace, "cancel_task", { id: "T-0002", reason: "x" });
+  assert.equal(workspace.activeTaskId, undefined);
+  assert.match(await runTool(workspace, "reopen_task", { id: "T-0002", reason: "y" }), /now active/);
+});
+
 test("truncated tool calls are not executed", async () => {
   const { workspace, faux, run, results } = setup();
   faux.setResponses([

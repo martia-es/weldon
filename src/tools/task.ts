@@ -1,6 +1,6 @@
-import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, openQuestions, recordAnswer, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../task.ts";
+import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, isClosed, openQuestions, recordAnswer, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../task.ts";
+import { activateIfFree, block, cancel, reopen, unblock } from "../lifecycle.ts";
 import { transition } from "../transitions.ts";
-import { activate } from "../workspace.ts";
 import { always, spec, string, text, type Tool } from "./tool.ts";
 
 const createTask: Tool = {
@@ -10,8 +10,8 @@ const createTask: Tool = {
     const type = text(args, "type") as TaskType;
     if (!TASK_TYPES.includes(type)) throw new Error(`Unknown task type: ${type}`);
     const created = workspace.registry.create(text(args, "title"), type);
-    if (!workspace.activeTaskId) activate(workspace, created.meta.id);
-    return `Created ${created.meta.id}${workspace.activeTaskId === created.meta.id ? " (now active)" : ""}`;
+    const active = activateIfFree(workspace, created.meta.id);
+    return `Created ${created.meta.id}${active ? " (now active)" : ""}`;
   },
 };
 
@@ -66,7 +66,7 @@ const answerQuestion: Tool = {
 };
 
 const requestTransition: Tool = {
-  spec: spec("request_transition", "Move the active task to another state.", { to: { type: "string", enum: [...STATUSES] } }),
+  spec: spec("request_transition", "Move the active task to another state.", { to: { type: "string", enum: STATUSES.filter((s) => s !== "cancelled") } }),
   allowedIn: always,
   execute({ workspace, task, args }) {
     if (!task) throw new Error("There is no active task");
@@ -80,4 +80,55 @@ const requestTransition: Tool = {
   },
 };
 
-export const TASK_TOOLS: Tool[] = [createTask, updateTask, askQuestion, answerQuestion, requestTransition];
+const listTasks: Tool = {
+  spec: spec("list_tasks", "List every task, including done and cancelled ones.", {}),
+  allowedIn: always,
+  execute({ workspace }) {
+    const lines = workspace.registry.list(true).map((t) => `${t.meta.id}  ${t.meta.status}${t.meta.blocked ? ` (blocked: ${t.meta.blocked.reason}; until: ${t.meta.blocked.unblock_when})` : ""}  ${t.meta.title}`);
+    return lines.join("\n") || "There are no tasks";
+  },
+};
+
+const blockTask: Tool = {
+  spec: spec("block_task", "Block the active task when it cannot advance, for example because another task must be done first. Tell the user.", { reason: string, unblock_when: string }),
+  allowedIn: (status) => status !== undefined && status !== "backlog" && !isClosed(status),
+  execute({ workspace, task, args }) {
+    return block(workspace, task!.meta.id, text(args, "reason"), text(args, "unblock_when"));
+  },
+};
+
+const unblockTask: Tool = {
+  spec: spec("unblock_task", "Unblock a task, only once what blocked it is resolved.", { id: string }),
+  allowedIn: always,
+  execute({ workspace, args }) {
+    const id = text(args, "id");
+    const result = unblock(workspace, id);
+    activateIfFree(workspace, id);
+    return result;
+  },
+};
+
+const cancelTaskTool: Tool = {
+  spec: spec("cancel_task", "Cancel a task that should not be done. The user is asked to confirm.", { id: string, reason: string }),
+  allowedIn: always,
+  async execute({ workspace, args }) {
+    const id = text(args, "id");
+    const reason = text(args, "reason");
+    const { title, status } = workspace.registry.load(id).meta;
+    if (isClosed(status)) throw new Error(`Cannot cancel a ${status} task`);
+    if (!(await workspace.confirm?.(`Cancel ${id} "${title}"?\nReason: ${reason}`))) throw new Error("The user did not allow cancelling it");
+    return cancel(workspace, id, reason);
+  },
+};
+
+const reopenTaskTool: Tool = {
+  spec: spec("reopen_task", "Reopen a done or cancelled task. It returns to definition and needs the user's approval again.", { id: string, reason: string }),
+  allowedIn: always,
+  execute({ workspace, args }) {
+    const id = text(args, "id");
+    const result = reopen(workspace, id, text(args, "reason"));
+    return `${result}${activateIfFree(workspace, id) ? " (now active)" : ""}`;
+  },
+};
+
+export const TASK_TOOLS: Tool[] = [createTask, updateTask, askQuestion, answerQuestion, requestTransition, listTasks, blockTask, unblockTask, cancelTaskTool, reopenTaskTool];

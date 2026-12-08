@@ -15,6 +15,10 @@ export interface Workspace {
   confirm?(question: string): Promise<boolean>;
   /** Tasks are built in their own worktree, so only the harness may start them. */
   isolated?: boolean;
+  /** Points `root` at the active task's worktree. */
+  sync?(): void;
+  /** Removes the worktree of a task that will not be built, unless it has pending work. */
+  release?(id: string): string;
   /** Number of user messages in this session. */
   turn?: number;
   /** Turn in which each question was asked. */

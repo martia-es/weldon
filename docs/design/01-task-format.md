@@ -65,4 +65,4 @@ Only the transition engine changes `status`, `approvals`, and `History`.
 
 ## Deferred
 
-Cancel and reopen policies. Format of requirements and goals.
+Format of requirements and goals.
