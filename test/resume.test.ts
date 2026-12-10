@@ -4,11 +4,14 @@ import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { listSessions, sessionFile } from "../src/adapters/out/storage/session-files.ts";
-import { Session } from "../src/application/agent/session.ts";
 import { history } from "../src/adapters/in/cli/ui/render.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { uncommittedSessionFiles, preexistingChangesOnResume } from "../src/application/preexisting-changes.ts";
+import { listSessions, sessionFile } from "../src/adapters/out/storage/session-files.ts";
+import { Session } from "../src/application/agent/session.ts";
+import {
+  preexistingChangesOnResume,
+  uncommittedSessionFiles,
+} from "../src/application/preexisting-changes.ts";
 
 test("lists past sessions, most recent first, and replays their messages", () => {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -39,10 +42,16 @@ test("a resumed session still owns the changes it left, unless someone touched t
   write("edited.txt", "done by the agent");
 
   const path = join(mkdtempSync(join(tmpdir(), "weldon-")), "s.jsonl");
-  new Session(sessionFile(path)).saveUncommittedFiles(uncommittedSessionFiles({ repository, root, preexistingChanges }));
+  new Session(sessionFile(path)).saveUncommittedFiles(
+    uncommittedSessionFiles({ repository, root, preexistingChanges }),
+  );
   write("edited.txt", "changed by the human afterwards");
   write("later.txt", "mine");
 
   const { uncommittedFiles } = new Session(sessionFile(path));
-  assert.deepEqual([...preexistingChangesOnResume({ repository, root }, uncommittedFiles)].sort(), ["edited.txt", "human.txt", "later.txt"]);
+  assert.deepEqual([...preexistingChangesOnResume({ repository, root }, uncommittedFiles)].sort(), [
+    "edited.txt",
+    "human.txt",
+    "later.txt",
+  ]);
 });

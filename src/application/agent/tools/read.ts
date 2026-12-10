@@ -1,4 +1,4 @@
-import { alwaysAllowed, defineTool, stringType, requiredString, type Tool } from "./tool.ts";
+import { alwaysAllowed, defineTool, requiredString, stringType, type Tool } from "./tool.ts";
 
 const READ_LIMIT = 50_000;
 
@@ -17,7 +17,15 @@ function paginate(content: string, offset: number, limit?: number): string {
   return `${shown}\n[Truncated: lines ${offset}-${last} of ${lines.length}.${cut}${more}]`;
 }
 
-const readFileDefinition = defineTool("read_file", "Read a project file. After a search, pass offset and limit to read only what you need. Long files come in parts.", { path: stringType, offset: { type: "integer", minimum: 1, description: "First line to read, from 1" }, limit: { type: "integer", minimum: 1, description: "Number of lines" } });
+const readFileDefinition = defineTool(
+  "read_file",
+  "Read a project file. After a search, pass offset and limit to read only what you need. Long files come in parts.",
+  {
+    path: stringType,
+    offset: { type: "integer", minimum: 1, description: "First line to read, from 1" },
+    limit: { type: "integer", minimum: 1, description: "Number of lines" },
+  },
+);
 
 const readFile: Tool = {
   definition: { ...readFileDefinition, parameters: { ...readFileDefinition.parameters, required: ["path"] } },
@@ -40,10 +48,16 @@ const listFiles: Tool = {
 };
 
 const searchText: Tool = {
-  definition: defineTool("search", "Find lines matching a regular expression (POSIX extended, as in grep -E) in project files. Combine alternatives with | to search once.", { pattern: stringType }),
+  definition: defineTool(
+    "search",
+    "Find lines matching a regular expression (POSIX extended, as in grep -E) in project files. Combine alternatives with | to search once.",
+    { pattern: stringType },
+  ),
   isAllowedIn: alwaysAllowed,
   execute({ workspace, args }) {
-    return workspace.files.search(workspace.root, requiredString(args, "pattern"), 50).join("\n") || "No matches";
+    return (
+      workspace.files.search(workspace.root, requiredString(args, "pattern"), 50).join("\n") || "No matches"
+    );
   },
 };
 

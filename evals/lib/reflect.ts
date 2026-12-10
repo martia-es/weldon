@@ -4,7 +4,12 @@ import { loadProvider } from "../../src/adapters/out/model/pi-ai.ts";
 
 const { provider } = loadProvider();
 const content = readFileSync(0, "utf8");
-const request = { system: "You improve system prompts.", messages: [{ role: "user" as const, content, timestamp: Date.now() }], tools: [], signal: AbortSignal.timeout(300_000) };
+const request = {
+  system: "You improve system prompts.",
+  messages: [{ role: "user" as const, content, timestamp: Date.now() }],
+  tools: [],
+  signal: AbortSignal.timeout(300_000),
+};
 for await (const event of provider.stream(request)) {
   if (event.type !== "done") continue;
   if (event.message.stopReason === "error") throw new Error(event.message.errorMessage);

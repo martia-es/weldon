@@ -29,7 +29,12 @@ export function wrap(text: string, max = width(), indent = "  "): string {
 
 /** The little Markdown models write, shown as terminal styles instead of symbols. */
 export function format(markdown: string): string {
-  return wrap(markdown.trim().replace(/^#+ /gm, "").replace(/\n{3,}/g, "\n\n"))
+  return wrap(
+    markdown
+      .trim()
+      .replace(/^#+ /gm, "")
+      .replace(/\n{3,}/g, "\n\n"),
+  )
     .replace(/\*\*(.+?)\*\*/g, (_, text) => styleText("bold", text))
     .replace(/`([^`\n]+)`/g, (_, text) => styleText("cyan", text))
     .split("\n")
@@ -46,7 +51,8 @@ export function history(messages: Message[]): string {
         return text && !text.startsWith("[Weldon]") ? [userLine(wrap(text).trimStart())] : [];
       }
       // Text next to a tool call is the model narrating its steps.
-      if (message.role !== "assistant" || message.content.some((block) => block.type === "toolCall")) return [];
+      if (message.role !== "assistant" || message.content.some((block) => block.type === "toolCall"))
+        return [];
       const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
       return text.trim() ? [format(text)] : [];
     })
@@ -78,7 +84,9 @@ let activityPaused = false;
 /** Freezes the activity line while the user is asked something. Returns how to resume it. */
 export function pauseActivity(): () => void {
   activityPaused = true;
-  return () => void (activityPaused = false);
+  return () => {
+    activityPaused = false;
+  };
 }
 
 /** An animated line saying what is going on and for how long, so work never looks stopped. */
@@ -93,7 +101,9 @@ export function activityLine(out: NodeJS.WriteStream = process.stdout) {
     const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
     const tail = ` · ${time} · Esc to stop`;
     const text = label.slice(0, Math.max(10, width() - tail.length - 3));
-    out.write(`\r\x1b[2K${styleText("magenta", FRAMES[frame++ % FRAMES.length]!)} ${text}${styleText("gray", tail)}`);
+    out.write(
+      `\r\x1b[2K${styleText("magenta", FRAMES[frame++ % FRAMES.length]!)} ${text}${styleText("gray", tail)}`,
+    );
   };
   return {
     show(next: string) {
@@ -129,13 +139,17 @@ function typewriter(write: (chunk: string) => void, max = width()) {
   let hanging = "  ";
   let bold = false;
   let code = false;
+  const styleFor = (): Parameters<typeof styleText>[0] => {
+    if (code) return "cyan";
+    return bold ? ["whiteBright", "bold"] : "whiteBright";
+  };
   const styled = (word: string) =>
     word
       .split(/(\*\*|`)/)
       .map((part) => {
         if (part === "**") bold = !bold;
         else if (part === "`") code = !code;
-        else if (part) return styleText(code ? "cyan" : bold ? ["whiteBright", "bold"] : "whiteBright", part);
+        else if (part) return styleText(styleFor(), part);
         return "";
       })
       .join("");
@@ -159,16 +173,21 @@ function typewriter(write: (chunk: string) => void, max = width()) {
   return {
     push(delta: string) {
       pending += delta;
-      for (let match; (match = /^([^\s]*)([ \t\r]+|\n)/.exec(pending)); pending = pending.slice(match[0].length)) {
-        if (match[1] && !(column === 0 && /^#+$/.test(match[1]))) word(match[1]);
-        if (match[2] === "\n") newline();
+      const nextWord = () => /^([^\s]*)([ \t\r]+|\n)/.exec(pending);
+      for (let match = nextWord(); match; match = nextWord()) {
+        const [all, text, space] = match;
+        const isHeadingMark = column === 0 && /^#+$/.test(text!);
+        if (text && !isHeadingMark) word(text);
+        if (space === "\n") newline();
+        pending = pending.slice(all.length);
       }
     },
     end() {
       if (pending) word(pending);
       pending = "";
       if (column) newline();
-      bold = code = false;
+      bold = false;
+      code = false;
     },
   };
 }
@@ -192,7 +211,8 @@ export function replyRenderer(log: string[] = [], out: NodeJS.WriteStream = proc
   const grayOutNarration = () => {
     endText();
     const rows = block.split("\n").length - 1;
-    if (out.isTTY && block && rows < (out.rows || 24)) out.write(`\x1b[${rows}A\r\x1b[J${styleText("gray", stripVTControlCharacters(block))}`);
+    if (out.isTTY && block && rows < (out.rows || 24))
+      out.write(`\x1b[${rows}A\r\x1b[J${styleText("gray", stripVTControlCharacters(block))}`);
     block = "";
   };
   activity.show("Thinking");
@@ -224,7 +244,10 @@ export function replyRenderer(log: string[] = [], out: NodeJS.WriteStream = proc
     finish() {
       activity.hide();
       endText();
-      if (steps) out.write(`${styleText("magenta", `▸ ${steps} step${steps === 1 ? "" : "s"}`)} ${styleText("gray", "· Ctrl+O to expand")}\n`);
+      if (steps)
+        out.write(
+          `${styleText("magenta", `▸ ${steps} step${steps === 1 ? "" : "s"}`)} ${styleText("gray", "· Ctrl+O to expand")}\n`,
+        );
     },
   };
 }

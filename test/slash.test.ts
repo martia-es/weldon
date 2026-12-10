@@ -3,16 +3,23 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
-import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import type { Workspace } from "../src/application/workspace.ts";
-import { pickCommand, runCommand, type CommandContext } from "../src/adapters/in/cli/commands/slash.ts";
+import { type CommandContext, pickCommand, runCommand } from "../src/adapters/in/cli/commands/slash.ts";
 import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import type { Workspace } from "../src/application/workspace.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
+  const workspace: Workspace = {
+    ...localMachine(),
+    root,
+    registry: new FileTaskRegistry(root),
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s1",
+    preexistingChanges: new Set(),
+  };
   const printed: string[] = [];
   const noted: unknown[] = [];
   const menus: Menus = {
@@ -31,7 +38,13 @@ function setup(answers: string[] = []) {
     },
   };
   const context = (): CommandContext => ({
-    flow: { workspace, ui: menus, userName: "tester", sendToAgent: async () => false, runChecks: async () => [] },
+    flow: {
+      workspace,
+      ui: menus,
+      userName: "tester",
+      sendToAgent: async () => false,
+      runChecks: async () => [],
+    },
     session: { addMessage: (message) => noted.push(message) },
     model,
     task: workspace.activeTaskId ? workspace.registry.load(workspace.activeTaskId) : undefined,
@@ -69,10 +82,22 @@ test("the command menu asks for what the command needs", async () => {
 test("the menu offers what makes sense now, and the help lists every command", async () => {
   const { workspace, menus, printed, context } = setup();
   let offered: string[] = [];
-  await pickCommand(workspace, { ...menus, search: async (_, options) => ((offered = options.map((o) => o.value)), undefined) });
+  await pickCommand(workspace, {
+    ...menus,
+    search: async (_, options) => ((offered = options.map((o) => o.value)), undefined),
+  });
   assert.deepEqual(offered, ["/board", "/model", "/details", "/help", "/quit"]);
   await runCommand("/help", context());
-  for (const name of ["/approve", "/reject", "/task", "/block", "/unblock", "/cancel", "/reopen", ...offered]) {
+  for (const name of [
+    "/approve",
+    "/reject",
+    "/task",
+    "/block",
+    "/unblock",
+    "/cancel",
+    "/reopen",
+    ...offered,
+  ]) {
     assert.match(printed.join("\n"), new RegExp(`\n  ${name} `));
   }
 });

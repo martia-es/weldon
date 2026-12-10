@@ -1,5 +1,5 @@
 // The only module that imports pi-ai at runtime.
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createProvider, type Model, type Models } from "@earendil-works/pi-ai";
@@ -16,7 +16,11 @@ export function piProvider(models: Models, model: Model<string>): ModelProvider 
   return {
     contextWindow: model.contextWindow,
     async *stream({ system, messages, tools, signal }) {
-      for await (const event of models.streamSimple(model, { systemPrompt: system, messages, tools }, { signal, maxRetries: MAX_RETRIES })) {
+      for await (const event of models.streamSimple(
+        model,
+        { systemPrompt: system, messages, tools },
+        { signal, maxRetries: MAX_RETRIES },
+      )) {
         if (event.type === "text_delta") yield { type: "text", delta: event.delta };
         else if (event.type === "done") yield { type: "done", message: event.message };
         else if (event.type === "error") yield { type: "done", message: event.error };
@@ -28,16 +32,25 @@ export function piProvider(models: Models, model: Model<string>): ModelProvider 
 interface Config {
   model?: string;
   /** Custom OpenAI-compatible servers (Ollama, vLLM...). */
-  providers?: Record<string, { base_url: string; api_key_env?: string; context_window?: number; max_tokens?: number }>;
+  providers?: Record<
+    string,
+    { base_url: string; api_key_env?: string; context_window?: number; max_tokens?: number }
+  >;
 }
 
-const catalogModels = (providerId: string) => builtinModels().getModels(providerId as Parameters<ReturnType<typeof builtinModels>["getModels"]>[0]);
+const catalogModels = (providerId: string) =>
+  builtinModels().getModels(providerId as Parameters<ReturnType<typeof builtinModels>["getModels"]>[0]);
 
 /** Sends one tiny request with the saved configuration. Returns the error, if any. */
 async function testModel(home = homedir()): Promise<string | undefined> {
   try {
     const { provider } = loadProvider(home);
-    const request = { system: "Reply with OK.", messages: [{ role: "user" as const, content: "OK?", timestamp: Date.now() }], tools: [], signal: AbortSignal.timeout(30_000) };
+    const request = {
+      system: "Reply with OK.",
+      messages: [{ role: "user" as const, content: "OK?", timestamp: Date.now() }],
+      tools: [],
+      signal: AbortSignal.timeout(30_000),
+    };
     for await (const event of provider.stream(request)) {
       if (event.type === "done" && ["error", "aborted"].includes(event.message.stopReason)) {
         return event.message.errorMessage ?? "No answer from the model";
@@ -48,7 +61,10 @@ async function testModel(home = homedir()): Promise<string | undefined> {
   }
 }
 
-const splitName = (name: string): [provider: string, id: string] => [name.slice(0, name.indexOf("/")), name.slice(name.indexOf("/") + 1)];
+const splitName = (name: string): [provider: string, id: string] => [
+  name.slice(0, name.indexOf("/")),
+  name.slice(name.indexOf("/") + 1),
+];
 
 /** The catalog plus the user's own servers, with the models of theirs that are named. */
 function loadModels(home: string, wanted?: string) {
@@ -62,14 +78,19 @@ function loadModels(home: string, wanted?: string) {
 
   const models = builtinModels();
   for (const [providerId, custom] of Object.entries(config.providers ?? {})) {
-    const ids = named.map(splitName).filter(([provider]) => provider === providerId).map(([, id]) => id);
+    const ids = named
+      .map(splitName)
+      .filter(([provider]) => provider === providerId)
+      .map(([, id]) => id);
     models.setProvider(
       createProvider({
         id: providerId,
         auth: {
           apiKey: {
             name: providerId,
-            resolve: async () => ({ auth: { apiKey: (custom.api_key_env && process.env[custom.api_key_env]) || "local" } }),
+            resolve: async () => ({
+              auth: { apiKey: (custom.api_key_env && process.env[custom.api_key_env]) || "local" },
+            }),
           },
         },
         models: ids.map((id) => ({
@@ -95,7 +116,10 @@ function loadModels(home: string, wanted?: string) {
 export function loadProvider(home = homedir(), wanted?: string): { provider: ModelProvider; name: string } {
   const { models, configured, path } = loadModels(home, wanted);
   const name = wanted ?? configured;
-  if (!name?.includes("/")) throw new Error(`No model configured. Run "weldon setup", or set "model: <provider>/<model-id>" in ${path}`);
+  if (!name?.includes("/"))
+    throw new Error(
+      `No model configured. Run "weldon setup", or set "model: <provider>/<model-id>" in ${path}`,
+    );
   const model = models.getModel(...splitName(name));
   if (!model) throw new Error(`Unknown model: ${name}`);
   return { provider: piProvider(models, model), name };
@@ -125,4 +149,7 @@ export function activeModel(home = homedir()): ActiveModel {
   };
 }
 
-export const piCatalog = (home = homedir()): ModelCatalog => ({ models: catalogModels, test: () => testModel(home) });
+export const piCatalog = (home = homedir()): ModelCatalog => ({
+  models: catalogModels,
+  test: () => testModel(home),
+});

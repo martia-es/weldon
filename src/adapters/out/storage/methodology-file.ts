@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_METHODOLOGY, parseMethodology, type Methodology } from "../../../domain/workflow/methodology.ts";
+import {
+  DEFAULT_METHODOLOGY,
+  type Methodology,
+  parseMethodology,
+} from "../../../domain/workflow/methodology.ts";
 
 /** Project replaces user, which replaces the default. No merging. */
 export function loadMethodology(projectRoot: string, home = homedir()): Methodology {

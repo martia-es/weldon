@@ -20,7 +20,11 @@ test("the dataset covers the matrix without leaking versions between splits", ()
     for (const value of new Set(CASES.map((c) => c[dimension]))) {
       const part = CASES.filter((c) => c[dimension] === value);
       assert.ok(part.length >= 20, `${dimension}=${value}: only ${part.length}`);
-      for (const split of ["train", "validation"]) assert.ok(part.some((c) => c.split === split), `${dimension}=${value} missing in ${split}`);
+      for (const split of ["train", "validation"])
+        assert.ok(
+          part.some((c) => c.split === split),
+          `${dimension}=${value} missing in ${split}`,
+        );
     }
   }
 });
@@ -36,13 +40,20 @@ test("every case separates the original code from a correct solution", { skip: !
     const expect = (ok: boolean, problem: string) => ok || failures.push(`${item.id}: ${problem}`);
     // Investigations are judged by the written conclusion, which has no code to run.
     if (!item.deliverable) {
-      const done = (await check(original, item.required, language)) && (!item.mutant || (await testsCatch(original, item.mutant, language)));
+      const done =
+        (await check(original, item.required, language)) &&
+        (!item.mutant || (await testsCatch(original, item.mutant, language)));
       expect(!done, "doing nothing passes");
     }
     expect(await check(original, item.preserved, language), "preserved is not original behavior");
     expect(await check(solved, [...item.required, ...item.preserved], language), "solution fails");
-    if (item.mutant) expect(await testsCatch(solved, item.mutant, language), "solution tests miss the mutant");
-    for (const path of item.unchanged ?? []) expect(readFileSync(join(solved, path), "utf8") === readFileSync(join(original, path), "utf8"), `${path} changes`);
+    if (item.mutant)
+      expect(await testsCatch(solved, item.mutant, language), "solution tests miss the mutant");
+    for (const path of item.unchanged ?? [])
+      expect(
+        readFileSync(join(solved, path), "utf8") === readFileSync(join(original, path), "utf8"),
+        `${path} changes`,
+      );
     rmSync(original, { recursive: true });
     rmSync(solved, { recursive: true });
   }
@@ -70,7 +81,8 @@ test("a scripted conversation is played and measured end to end", { skip: !hasSa
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
-  const call = (name: string, args: Record<string, string | number>) => fauxAssistantMessage([fauxToolCall(name, args)], { stopReason: "toolUse" });
+  const call = (name: string, args: Record<string, string | number>) =>
+    fauxAssistantMessage([fauxToolCall(name, args)], { stopReason: "toolUse" });
   const update = (section: string, content: string) => call("update_task", { section, content });
   faux.setResponses([
     call("create_task", { title: "Greeting", type: "feature" }),

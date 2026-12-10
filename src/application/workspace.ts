@@ -1,7 +1,7 @@
-import type { Machine, Worktrees } from "../ports/machine.ts";
-import type { Methodology } from "../domain/workflow/methodology.ts";
-import type { TaskRegistry } from "../ports/task-registry.ts";
 import type { Task } from "../domain/task/task.ts";
+import type { Methodology } from "../domain/workflow/methodology.ts";
+import type { Machine, Worktrees } from "../ports/machine.ts";
+import type { TaskRegistry } from "../ports/task-registry.ts";
 import type { Telemetry } from "../ports/telemetry.ts";
 
 /** The work being done and how it must be done. */
@@ -33,7 +33,10 @@ export interface Workspace extends Project, Machine, Conversation {
 }
 
 /** Commit the work is on. */
-export function currentCommit({ repository, root }: Pick<Workspace, "repository" | "root">): string | undefined {
+export function currentCommit({
+  repository,
+  root,
+}: Pick<Workspace, "repository" | "root">): string | undefined {
   return repository.headCommit(root);
 }
 
@@ -42,7 +45,10 @@ export function activeTask(workspace: Pick<Workspace, "registry" | "activeTaskId
 }
 
 /** Associates the session with the task it works on. */
-export function activate(workspace: Pick<Workspace, "registry" | "sessionId" | "activeTaskId">, id: string): void {
+export function activate(
+  workspace: Pick<Workspace, "registry" | "sessionId" | "activeTaskId">,
+  id: string,
+): void {
   const task = workspace.registry.load(id);
   if (!task.meta.sessions.includes(workspace.sessionId)) {
     task.meta.sessions.push(workspace.sessionId);
@@ -50,4 +56,3 @@ export function activate(workspace: Pick<Workspace, "registry" | "sessionId" | "
   }
   workspace.activeTaskId = id;
 }
-

@@ -2,7 +2,12 @@
 import { cancelTask, reopenTask, setBlocked } from "../domain/workflow/transitions.ts";
 import { activate, type Workspace } from "./workspace.ts";
 
-export function block(workspace: Pick<Workspace, "registry">, id: string, reason: string, unblockWhen: string): string {
+export function block(
+  workspace: Pick<Workspace, "registry">,
+  id: string,
+  reason: string,
+  unblockWhen: string,
+): string {
   workspace.registry.save(setBlocked(workspace.registry.load(id), { reason, unblock_when: unblockWhen }));
   return `${id} is blocked`;
 }

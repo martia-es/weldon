@@ -16,7 +16,10 @@ export interface Column {
 export function columns(tasks: Task[]): Column[] {
   const of = (status: Status) => tasks.filter((t) => !t.meta.blocked && t.meta.status === status);
   return [
-    ...(["backlog", "definition", "todo", "in_progress", "verify"] as const).map((status) => ({ title: label(status), tasks: of(status) })),
+    ...(["backlog", "definition", "todo", "in_progress", "verify"] as const).map((status) => ({
+      title: label(status),
+      tasks: of(status),
+    })),
     { title: "blocked", tasks: tasks.filter((t) => t.meta.blocked) },
   ];
 }
@@ -24,24 +27,40 @@ export function columns(tasks: Task[]): Column[] {
 export function boardText(tasks: Task[]): string {
   return columns(tasks)
     .filter((column) => column.tasks.length > 0)
-    .map(({ title, tasks }) => [styleText("bold", `${title.toUpperCase()} (${tasks.length})`), ...tasks.map(({ meta }) => `  ${styleText("cyan", meta.id)}  ${meta.title}`)].join("\n"))
+    .map(({ title, tasks }) =>
+      [
+        styleText("bold", `${title.toUpperCase()} (${tasks.length})`),
+        ...tasks.map(({ meta }) => `  ${styleText("cyan", meta.id)}  ${meta.title}`),
+      ].join("\n"),
+    )
     .join("\n\n");
 }
 
 /** What the task needs to move on, and whether it has it. Approvals are asked for apart. */
 export function checklist(task: Task, methodology: Methodology): { name: string; met: boolean }[] {
-  const next = ({ backlog: "todo", definition: "todo", todo: "todo", in_progress: "verify", verify: "done" } as Partial<Record<Status, Status>>)[task.meta.status];
+  const next = (
+    { backlog: "todo", definition: "todo", todo: "todo", in_progress: "verify", verify: "done" } as Partial<
+      Record<Status, Status>
+    >
+  )[task.meta.status];
   if (!next) return [];
   const gates = methodology.types[task.meta.type]?.gates?.[next] ?? methodology.gates[next] ?? [];
   // Results of checks and acceptance are only known at review.
   return gates
-    .filter((condition) => !condition.startsWith("approval:") && condition !== "checks_passed" && condition !== "criteria_checked")
+    .filter(
+      (condition) =>
+        !condition.startsWith("approval:") &&
+        condition !== "checks_passed" &&
+        condition !== "criteria_checked",
+    )
     .map((condition) => ({ name: label(condition), met: !unmetReason(condition, task, { methodology }) }));
 }
 
 export function taskText(task: Task, methodology: Methodology): string {
   const { id, title, status, blocked } = task.meta;
-  const marks = checklist(task, methodology).map(({ name, met }) => styleText(met ? "green" : "yellow", `${met ? "✔" : "✘"} ${name}`));
+  const marks = checklist(task, methodology).map(({ name, met }) =>
+    styleText(met ? "green" : "yellow", `${met ? "✔" : "✘"} ${name}`),
+  );
   const body = [...parseSections(task.body)]
     .filter(([name, content]) => content && name !== "History")
     .map(([name, content]) => `\n${styleText("bold", name)}\n${wrap(content)}`);

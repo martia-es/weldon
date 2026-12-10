@@ -44,7 +44,10 @@ function readProjectInstructions({ files, root }: Workspace): string | undefined
     }
     if (!content) continue;
     const cut = content.length > PROJECT_INSTRUCTIONS_LIMIT ? `\n[Truncated: read ${name} for the rest]` : "";
-    return xmlSection("project_instructions", `From ${name}. Follow them unless they contradict the rules above:\n${content.slice(0, PROJECT_INSTRUCTIONS_LIMIT)}${cut}`);
+    return xmlSection(
+      "project_instructions",
+      `From ${name}. Follow them unless they contradict the rules above:\n${content.slice(0, PROJECT_INSTRUCTIONS_LIMIT)}${cut}`,
+    );
   }
 }
 
@@ -56,7 +59,12 @@ export function systemPrompt(workspace: Workspace, instructions = INSTRUCTIONS):
     guidance && xmlSection("methodology", guidance),
     readProjectInstructions(workspace),
     // Stated in words because models tend to trust earlier conversation over the frontmatter.
-    xmlSection("task", task ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}` : "There is no active task."),
+    xmlSection(
+      "task",
+      task
+        ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}`
+        : "There is no active task.",
+    ),
   ]
     .filter(Boolean)
     .join("\n\n");

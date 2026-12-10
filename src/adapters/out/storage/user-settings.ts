@@ -23,7 +23,9 @@ export function userSettings(home = homedir()): UserSettings {
     saveKey(name, key) {
       create();
       const lines = existsSync(paths.keys) ? readFileSync(paths.keys, "utf8").split("\n") : [];
-      const kept = lines.filter((line) => line.trim() && !new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(line));
+      const kept = lines.filter(
+        (line) => line.trim() && !new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(line),
+      );
       writeFileSync(paths.keys, [...kept, `${name}=${key}`, ""].join("\n"), { mode: 0o600 });
       chmodSync(paths.keys, 0o600);
     },

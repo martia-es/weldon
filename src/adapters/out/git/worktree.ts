@@ -1,11 +1,11 @@
 // One Git worktree and branch per task, and its delivery once accepted. Run by the harness, never by the model.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import type { Isolation } from "../../../ports/machine.ts";
-import { isClosed, type Task } from "../../../domain/task/task.ts";
 import { describePullRequest } from "../../../application/pull-request-description.ts";
-import { allowsNetwork } from "../../../domain/workflow/methodology.ts";
 import { activeTask, type Workspace } from "../../../application/workspace.ts";
+import { isClosed, type Task } from "../../../domain/task/task.ts";
+import { allowsNetwork } from "../../../domain/workflow/methodology.ts";
+import type { Isolation } from "../../../ports/machine.ts";
 import { git, succeeds } from "./exec.ts";
 import { openPullRequest, remoteOf } from "./pull-request.ts";
 
@@ -20,7 +20,8 @@ function worktreePaths(main: string, id: string): { tree: string; folder: string
  * Where the files left by the setup are listed. Git's own folder for the worktree: it outlives a restart, goes away
  * with the worktree, never shows as a change and sandboxed commands cannot write it.
  */
-const setupLeftoversFile = (folder: string) => join(resolve(folder, git(folder, "rev-parse", "--git-dir")), "weldon-setup.json");
+const setupLeftoversFile = (folder: string) =>
+  join(resolve(folder, git(folder, "rev-parse", "--git-dir")), "weldon-setup.json");
 
 function setupLeftovers(folder: string): Set<string> {
   const path = setupLeftoversFile(folder);
@@ -28,7 +29,12 @@ function setupLeftovers(folder: string): Set<string> {
 }
 
 function branchName(task: Task): string {
-  const slug = task.meta.title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = task.meta.title
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   // A reopened task that was delivered needs a branch of its own.
   const again = task.meta.reopened ? `-r${task.meta.reopened.times}` : "";
   return `weldon/${task.meta.id}-${slug.slice(0, 40).replace(/-$/, "")}${again}`;
@@ -36,7 +42,9 @@ function branchName(task: Task): string {
 
 /** Keys loaded in the environment, which must never reach a pull request. */
 function secretValues(): string[] {
-  return Object.entries(process.env).flatMap(([name, value]) => (/KEY|TOKEN|SECRET|PASSW|CREDENTIAL/i.test(name) && value && value.length >= 8 ? [value] : []));
+  return Object.entries(process.env).flatMap(([name, value]) =>
+    /KEY|TOKEN|SECRET|PASSW|CREDENTIAL/i.test(name) && value && value.length >= 8 ? [value] : [],
+  );
 }
 
 export function createIsolation(workspace: Workspace, main: string, mode: "pr" | "local"): Isolation {
@@ -57,7 +65,10 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     const task = activeTask(workspace);
     const status = task?.meta.status;
     // In definition a missing worktree is left for `isolate`, which also runs the setup.
-    const wanted = task?.meta.branch && !isClosed(status!) && (status === "in_progress" || status === "verify" || existsSync(worktreePaths(main, task.meta.id).tree));
+    const wanted =
+      task?.meta.branch &&
+      !isClosed(status!) &&
+      (status === "in_progress" || status === "verify" || existsSync(worktreePaths(main, task.meta.id).tree));
     if (wanted) {
       workspace.root = ensureWorktree(task);
       workspace.preexistingChanges = setupLeftovers(workspace.root);
@@ -86,10 +97,18 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
   /** Prepares a new worktree with the project's setup command. */
   const prepare = async (folder: string, command: string, allowNetwork: boolean, signal?: AbortSignal) => {
     const { code, output } = await workspace.runner.run({
-      argv: ["/bin/bash", "-c", command], cwd: folder, signal, timeoutMs: 600_000, question: `Run without sandbox?\n${command}`, action: "setup", allowNetwork,
+      argv: ["/bin/bash", "-c", command],
+      cwd: folder,
+      signal,
+      timeoutMs: 600_000,
+      question: `Run without sandbox?\n${command}`,
+      action: "setup",
+      allowNetwork,
     });
     if (code !== 0) {
-      const hint = allowNetwork ? "" : "\nIt ran without network. To allow it, set `network: all` in the methodology.";
+      const hint = allowNetwork
+        ? ""
+        : "\nIt ran without network. To allow it, set `network: all` in the methodology.";
       throw new Error(`Setup "${command}" failed in ${folder}\n${output.slice(-2000)}${hint}`);
     }
     // What the setup leaves behind is not the task's work.
@@ -125,7 +144,10 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     }
     try {
       const { tree, folder } = worktreePaths(main, id);
-      const description = describePullRequest(task, { folders: [folder, tree, main, realpathSync(main)], secrets: secretValues() });
+      const description = describePullRequest(task, {
+        folders: [folder, tree, main, realpathSync(main)],
+        secrets: secretValues(),
+      });
       const url = openPullRequest(main, remote, { branch, base, ...description });
       workspace.registry.save({ ...task, meta: { ...task.meta, pr: url } });
       return `Pull request: ${url}${removeWorktree(id)}`;
@@ -135,5 +157,10 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     }
   };
 
-  return { switchToActiveTaskFolder, createWorktree, deliver, deliveryLabel: mode === "pr" ? "Accept, push and open a PR" : "Accept and keep the branch" };
+  return {
+    switchToActiveTaskFolder,
+    createWorktree,
+    deliver,
+    deliveryLabel: mode === "pr" ? "Accept, push and open a PR" : "Accept and keep the branch",
+  };
 }

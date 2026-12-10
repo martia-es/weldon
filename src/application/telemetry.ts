@@ -18,7 +18,14 @@ export function observedProvider(provider: ModelProvider, telemetry: Telemetry):
             ended = true;
             end({
               failed: message.stopReason === "error",
-              usage: { provider: message.provider, model: message.model, inputTokens: input + cacheRead + cacheWrite, outputTokens: output, cost: cost.total, stopReason: message.stopReason },
+              usage: {
+                provider: message.provider,
+                model: message.model,
+                inputTokens: input + cacheRead + cacheWrite,
+                outputTokens: output,
+                cost: cost.total,
+                stopReason: message.stopReason,
+              },
               output: message.errorMessage ?? message.content,
             });
           }
@@ -45,7 +52,16 @@ function changes(before: Task, after: Task): string[] {
 
 export function observedRegistry(registry: TaskRegistry, telemetry: Telemetry): TaskRegistry {
   const report = (task: Task, change: string) =>
-    telemetry.start("task", `task ${change}`)({ data: { "weldon.task.id": task.meta.id, "weldon.task.type": task.meta.type, "weldon.task.status": task.meta.status } });
+    telemetry.start(
+      "task",
+      `task ${change}`,
+    )({
+      data: {
+        "weldon.task.id": task.meta.id,
+        "weldon.task.type": task.meta.type,
+        "weldon.task.status": task.meta.status,
+      },
+    });
   return {
     create(...args) {
       const task = registry.create(...args);

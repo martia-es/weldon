@@ -1,6 +1,7 @@
 // Keeps the conversation within the model limit by summarizing its older part.
-import type { Session } from "./session.ts";
+
 import type { Message, ModelProvider } from "../../ports/model.ts";
+import type { Session } from "./session.ts";
 
 const SUMMARY_INSTRUCTIONS = `Summarize this conversation between a user and a coding agent, so the agent can continue without it.
 Keep what the user asked for and decided, in their words where it matters; the files read or changed and what was learned from them; errors still unsolved; and what was about to be done.
@@ -27,17 +28,28 @@ function findRecentStart(messages: Message[], tokenBudget: number): number {
 function toTranscriptLine(message: Message): string {
   if (typeof message.content === "string") return `${message.role}: ${message.content}`;
   const parts = message.content.map((block) =>
-    block.type === "text" ? block.text : block.type === "toolCall" ? `[${block.name} ${JSON.stringify(block.arguments).slice(0, 500)}]` : "",
+    block.type === "text"
+      ? block.text
+      : block.type === "toolCall"
+        ? `[${block.name} ${JSON.stringify(block.arguments).slice(0, 500)}]`
+        : "",
   );
   const text = parts.filter(Boolean).join("\n");
   return `${message.role}: ${message.role === "toolResult" ? text.slice(0, 2_000) : text}`;
 }
 
 /** Summarizes older messages when the next request would pass 70% of the window. */
-export async function compactIfNeeded(provider: ModelProvider, session: Session, overhead: number, signal: AbortSignal): Promise<boolean> {
+export async function compactIfNeeded(
+  provider: ModelProvider,
+  session: Session,
+  overhead: number,
+  signal: AbortSignal,
+): Promise<boolean> {
   const contextWindow = provider.contextWindow;
   if (!contextWindow) return false;
-  const used = session.messagesForModel().reduce((sum, message) => sum + estimateTokens(message), charsToTokens(overhead));
+  const used = session
+    .messagesForModel()
+    .reduce((sum, message) => sum + estimateTokens(message), charsToTokens(overhead));
   if (used < contextWindow * 0.7) return false;
 
   const summarizedCount = session.compaction?.from ?? 0;
@@ -46,11 +58,23 @@ export async function compactIfNeeded(provider: ModelProvider, session: Session,
 
   const previousSummary = session.compaction ? `Previous summary:\n${session.compaction.summary}\n\n` : "";
   // Limited to about half the window, dropping the oldest, so this request fits too.
-  const transcript = session.messages.slice(summarizedCount, recentStart).map(toTranscriptLine).join("\n").slice(-contextWindow * 2);
-  const request = { system: SUMMARY_INSTRUCTIONS, messages: [{ role: "user" as const, content: previousSummary + transcript, timestamp: Date.now() }], tools: [], signal };
+  const transcript = session.messages
+    .slice(summarizedCount, recentStart)
+    .map(toTranscriptLine)
+    .join("\n")
+    .slice(-contextWindow * 2);
+  const request = {
+    system: SUMMARY_INSTRUCTIONS,
+    messages: [{ role: "user" as const, content: previousSummary + transcript, timestamp: Date.now() }],
+    tools: [],
+    signal,
+  };
   for await (const event of provider.stream(request)) {
     if (event.type !== "done" || ["error", "aborted"].includes(event.message.stopReason)) continue;
-    const summary = event.message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();
+    const summary = event.message.content
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("")
+      .trim();
     if (!summary) return false;
     session.saveSummary(summary, recentStart);
     return true;

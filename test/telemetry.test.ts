@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { localMachine } from "../src/adapters/out/local.ts";
+import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
 import { runTurn } from "../src/application/agent/loop.ts";
 import { Session } from "../src/application/agent/session.ts";
 import { observedRegistry } from "../src/application/telemetry.ts";
 import type { Workspace } from "../src/application/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
-import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
 
 function home(config: string): string {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -28,7 +28,10 @@ test("nothing is sent unless the configuration turns it on", () => {
   assert.equal(memtraceSettings(home("memtrace: { enabled: false }\n"), env), undefined);
   assert.equal(memtraceSettings(home("memtrace: { enabled: true }\n"), env)?.captureContent, false);
   const warnings: string[] = [];
-  assert.equal(memtraceSettings(home("memtrace: { enabled: true }\n"), {}, (text) => warnings.push(text)), undefined);
+  assert.equal(
+    memtraceSettings(home("memtrace: { enabled: true }\n"), {}, (text) => warnings.push(text)),
+    undefined,
+  );
   assert.match(warnings[0]!, /MEMTRACE_API_KEY/);
 });
 
@@ -43,7 +46,14 @@ async function traced(captureContent: boolean) {
     shutdown: async () => {},
   };
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
+  const workspace: Workspace = {
+    ...localMachine(),
+    root,
+    registry: new FileTaskRegistry(root),
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s1",
+    preexistingChanges: new Set(),
+  };
   workspace.telemetry = await memtraceTelemetry(
     { endpoint: "http://localhost:1", apiKey: "k", captureContent },
     { sessionId: "s1", taskId: () => workspace.activeTaskId },
@@ -54,10 +64,17 @@ async function traced(captureContent: boolean) {
   const models = createModels();
   models.setProvider(faux.provider);
   faux.setResponses([
-    fauxAssistantMessage([fauxToolCall("create_task", { title: "Private title", type: "feature" })], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxToolCall("create_task", { title: "Private title", type: "feature" })], {
+      stopReason: "toolUse",
+    }),
     fauxAssistantMessage("Private answer"),
   ]);
-  await runTurn("Private request", { provider: piProvider(models, faux.getModel()), workspace, session: new Session(), signal: new AbortController().signal });
+  await runTurn("Private request", {
+    provider: piProvider(models, faux.getModel()),
+    workspace,
+    session: new Session(),
+    signal: new AbortController().signal,
+  });
   await workspace.telemetry.close();
   // With a replaced exporter, the SDK does not wait for the last span.
   await new Promise((done) => setTimeout(done, 20));
@@ -66,7 +83,13 @@ async function traced(captureContent: boolean) {
 
 test("a turn reports its model calls, tools and task changes, without content", async () => {
   const spans = await traced(false);
-  assert.deepEqual(spans.map((s) => s.name).sort(), ["create_task", "model", "model", "task created", "turn"]);
+  assert.deepEqual(spans.map((s) => s.name).sort(), [
+    "create_task",
+    "model",
+    "model",
+    "task created",
+    "turn",
+  ]);
   assert.ok(spans.every((s) => s.attributes["gen_ai.conversation.id"] === "s1"));
   assert.equal(spans.find((s) => s.name === "turn")!.attributes["weldon.task.id"], "T-0001");
   assert.doesNotMatch(JSON.stringify(spans.map((s) => s.attributes)), /Private/);

@@ -4,13 +4,23 @@
 //   definition → approveDefinitionOrChange (open questions are answered first)
 //   todo       → offerImplementation
 //   verify     → reviewResult (checks, then accept or reject)
-import { allowedFiles, assumptions, criteria, openQuestions, parseSections, recordAnswer, suggestedAnswers, type Status, type Task } from "../domain/task/task.ts";
-import { approveDefinition, transition } from "../domain/workflow/transitions.ts";
-import { acceptResult, rejectResult, taskDiff, type CheckResult } from "./verify.ts";
-import { activeTask, type Workspace } from "./workspace.ts";
+import {
+  allowedFiles,
+  assumptions,
+  criteria,
+  openQuestions,
+  parseSections,
+  recordAnswer,
+  type Status,
+  suggestedAnswers,
+  type Task,
+} from "../domain/task/task.ts";
 import type { Methodology } from "../domain/workflow/methodology.ts";
+import { approveDefinition, transition } from "../domain/workflow/transitions.ts";
 import type { FlowUI } from "../ports/flow-ui.ts";
 import type { Isolation } from "../ports/machine.ts";
+import { acceptResult, type CheckResult, rejectResult, taskDiff } from "./verify.ts";
+import { activeTask, type Workspace } from "./workspace.ts";
 
 export interface FlowDependencies {
   workspace: Workspace;
@@ -50,7 +60,9 @@ async function offerDecision(dependencies: FlowDependencies): Promise<boolean> {
 
 export function isReadyToApprove(task: Task, methodology: Methodology): boolean {
   // A dry run: nothing is saved.
-  return openQuestions(task.body).length === 0 && approveDefinition(task, "preview", { methodology }).result.ok;
+  return (
+    openQuestions(task.body).length === 0 && approveDefinition(task, "preview", { methodology }).result.ok
+  );
 }
 
 async function approveDefinitionOrChange(dependencies: FlowDependencies, task: Task): Promise<boolean> {
@@ -78,16 +90,25 @@ async function approveDefinitionOrChange(dependencies: FlowDependencies, task: T
 }
 
 /** One menu per open question. Answers are saved as they are given. */
-async function answerOpenQuestions({ workspace, ui, sendToAgent }: FlowDependencies, id: string): Promise<boolean> {
+async function answerOpenQuestions(
+  { workspace, ui, sendToAgent }: FlowDependencies,
+  id: string,
+): Promise<boolean> {
   const answers: string[] = [];
   for (const question of openQuestions(workspace.registry.load(id).body)) {
-    const answer = await askQuestion(ui, question, suggestedAnswers(workspace.registry.load(id).body, question));
+    const answer = await askQuestion(
+      ui,
+      question,
+      suggestedAnswers(workspace.registry.load(id).body, question),
+    );
     if (!answer?.trim()) return false;
     const task = workspace.registry.load(id);
     workspace.registry.save({ ...task, body: recordAnswer(task.body, question, answer) });
     answers.push(`- ${question} → ${answer}`);
   }
-  return sendToAgent(`[Weldon] The user answered, and the answers are recorded:\n${answers.join("\n")}\nComplete the definition.`);
+  return sendToAgent(
+    `[Weldon] The user answered, and the answers are recorded:\n${answers.join("\n")}\nComplete the definition.`,
+  );
 }
 
 /** Undefined when the user dismisses it. */
@@ -95,7 +116,11 @@ async function askQuestion(ui: FlowUI, question: string, suggested: string[]): P
   if (suggested.length === 0) return ui.input(question);
   // Numbers, so no suggested text can collide with "something else".
   const choice = await ui.choose(question, [
-    ...suggested.map((label, index) => ({ value: index, label, hint: index === 0 ? "recommended" : undefined })),
+    ...suggested.map((label, index) => ({
+      value: index,
+      label,
+      hint: index === 0 ? "recommended" : undefined,
+    })),
     { value: -1, label: "Something else…" },
   ]);
   if (choice === undefined) return undefined;
@@ -131,13 +156,20 @@ async function offerImplementation(dependencies: FlowDependencies, task: Task): 
   return choice === "build" && startImplementation(dependencies, id);
 }
 
-async function startImplementation({ workspace, sendToAgent, isolation, ui }: FlowDependencies, id: string): Promise<boolean> {
+async function startImplementation(
+  { workspace, sendToAgent, isolation, ui }: FlowDependencies,
+  id: string,
+): Promise<boolean> {
   // Before moving the task, so a failure leaves it ready to retry.
   if (isolation) ui.print(await isolation.createWorktree(id));
-  const started = transition(workspace.registry.load(id), "in_progress", { methodology: workspace.methodology });
+  const started = transition(workspace.registry.load(id), "in_progress", {
+    methodology: workspace.methodology,
+  });
   if (!started.ok) throw new Error(started.reasons.join("; "));
   workspace.registry.save(started.task);
-  return sendToAgent(`[Weldon] The user approved ${id} and it is in_progress. Implement it now, run the tests, commit and request verify.`);
+  return sendToAgent(
+    `[Weldon] The user approved ${id} and it is in_progress. Implement it now, run the tests, commit and request verify.`,
+  );
 }
 
 // Review
@@ -146,12 +178,17 @@ async function reviewResult(dependencies: FlowDependencies, task: Task): Promise
   const { id } = task.meta;
   dependencies.ui.print("\nRunning checks...");
   const checks = await dependencies.runChecks(id);
-  for (const check of checks) dependencies.ui.print(`${check.passed ? "✔" : "✘"} ${check.check}: ${check.command}`);
+  for (const check of checks)
+    dependencies.ui.print(`${check.passed ? "✔" : "✘"} ${check.check}: ${check.command}`);
   const failed = checks.filter((check) => !check.passed);
   return failed.length > 0 ? offerFix(dependencies, id, failed) : acceptOrReject(dependencies, id);
 }
 
-async function offerFix({ workspace, ui, sendToAgent }: FlowDependencies, id: string, failed: CheckResult[]): Promise<boolean> {
+async function offerFix(
+  { workspace, ui, sendToAgent }: FlowDependencies,
+  id: string,
+  failed: CheckResult[],
+): Promise<boolean> {
   const report = failed.map((check) => `${check.check} failed:\n${check.output.slice(-2000)}`).join("\n");
   ui.print(report);
   const choice = await ui.choose("Checks failed. What now?", [
@@ -173,14 +210,24 @@ async function acceptOrReject(dependencies: FlowDependencies, id: string): Promi
   const fullDiff = taskDiff(workspace, task, Infinity);
   const showDiff = (diff: string) => (ui.diff ? ui.diff(diff) : ui.print(diff));
   showDiff(shortDiff);
-  ui.print(`Acceptance criteria:\n${criteria(task.body).map((criterion) => `  - ${criterion.text}`).join("\n")}`);
+  ui.print(
+    `Acceptance criteria:\n${criteria(task.body)
+      .map((criterion) => `  - ${criterion.text}`)
+      .join("\n")}`,
+  );
 
   let choice: string | undefined;
   do {
     choice = await ui.choose("Accepting confirms every criterion above is met.", [
-      { value: "accept", label: isolation && task.meta.branch ? isolation.deliveryLabel : "Accept", hint: "mark the task as done" },
+      {
+        value: "accept",
+        label: isolation && task.meta.branch ? isolation.deliveryLabel : "Accept",
+        hint: "mark the task as done",
+      },
       { value: "reject", label: "Reject", hint: "say what is wrong and the agent fixes it" },
-      ...(shortDiff === fullDiff ? [] : [{ value: "full", label: "Show all the changes", hint: "part of them is hidden" }]),
+      ...(shortDiff === fullDiff
+        ? []
+        : [{ value: "full", label: "Show all the changes", hint: "part of them is hidden" }]),
       { value: "later", label: "Decide later" },
     ]);
     if (choice === "full") showDiff(fullDiff);
@@ -202,7 +249,13 @@ function acceptAndDeliver({ workspace, ui, userName, isolation }: FlowDependenci
   workspace.activeTaskId = undefined;
 }
 
-export async function rejectAndAskForFix({ workspace, sendToAgent }: FlowDependencies, id: string, reason: string): Promise<boolean> {
+export async function rejectAndAskForFix(
+  { workspace, sendToAgent }: FlowDependencies,
+  id: string,
+  reason: string,
+): Promise<boolean> {
   rejectResult(workspace, id, reason);
-  return sendToAgent(`[Weldon] The user rejected the result of ${id}: ${reason}. It is in_progress. Fix it, commit and request verify.`);
+  return sendToAgent(
+    `[Weldon] The user rejected the result of ${id}: ${reason}. It is in_progress. Fix it, commit and request verify.`,
+  );
 }

@@ -4,13 +4,13 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox } from "../src/adapters/out/sandbox/sandbox.ts";
-import { replaceSection } from "../src/domain/task/task.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/verify.ts";
 import type { Workspace } from "../src/application/workspace.ts";
+import { replaceSection } from "../src/domain/task/task.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup(command: string) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -31,7 +31,10 @@ function setup(command: string) {
   registry.save(task);
   const workspace: Workspace = {
     ...localMachine(),
-    root, registry, sessionId: "s1", preexistingChanges: new Set(),
+    root,
+    registry,
+    sessionId: "s1",
+    preexistingChanges: new Set(),
     methodology: { ...DEFAULT_METHODOLOGY, checks: { test: command } },
   };
   return { root, git, registry, workspace };
@@ -41,7 +44,10 @@ const skip = { skip: !hasSandbox() };
 
 test("passing checks and acceptance move the task to done", skip, async () => {
   const { registry, workspace } = setup("grep -q hello app.txt");
-  assert.deepEqual((await runChecks(workspace, "T-0001")).map((c) => c.passed), [true]);
+  assert.deepEqual(
+    (await runChecks(workspace, "T-0001")).map((c) => c.passed),
+    [true],
+  );
   assert.match(taskDiff(workspace, registry.load("T-0001")), /Add greeting/);
   assert.ok(acceptResult(workspace, "T-0001", "human").ok);
   const done = registry.load("T-0001");
@@ -52,7 +58,10 @@ test("passing checks and acceptance move the task to done", skip, async () => {
 
 test("a failed check blocks completion and rejecting returns it to in progress", skip, async () => {
   const { registry, workspace } = setup("exit 1");
-  assert.deepEqual((await runChecks(workspace, "T-0001")).map((c) => c.passed), [false]);
+  assert.deepEqual(
+    (await runChecks(workspace, "T-0001")).map((c) => c.passed),
+    [false],
+  );
   const result = acceptResult(workspace, "T-0001", "human");
   assert.ok(!result.ok);
   assert.equal(registry.load("T-0001").meta.status, "verify");

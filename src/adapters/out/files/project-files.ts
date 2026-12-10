@@ -1,8 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import type { ProjectFiles } from "../../../ports/machine.ts";
 import { isFileAllowed, outOfScopeMessage } from "../../../domain/task/task.ts";
+import type { ProjectFiles } from "../../../ports/machine.ts";
 
 function resolveReadablePath(root: string, path: string): string {
   const base = realpathSync(root);
@@ -24,12 +32,35 @@ function projectFiles(dir: string): string[] {
 
 /** `git grep` is fast and skips what .gitignore does. `--no-index` also covers untracked files. */
 function search(root: string, pattern: string, limit: number): string[] {
-  const hidden = ["node_modules", ".git", ".weldon", ".env*"].flatMap((name) => [`:(exclude,glob)**/${name}`, `:(exclude,glob)**/${name}/**`]);
-  const args = ["grep", "--no-index", "--exclude-standard", "--no-color", "-n", "-z", "-I", "-E", `--max-count=${limit}`, "-e", pattern, "--", ".", ...hidden];
-  const { status, stdout, stderr, error } = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 5_000_000 });
+  const hidden = ["node_modules", ".git", ".weldon", ".env*"].flatMap((name) => [
+    `:(exclude,glob)**/${name}`,
+    `:(exclude,glob)**/${name}/**`,
+  ]);
+  const args = [
+    "grep",
+    "--no-index",
+    "--exclude-standard",
+    "--no-color",
+    "-n",
+    "-z",
+    "-I",
+    "-E",
+    `--max-count=${limit}`,
+    "-e",
+    pattern,
+    "--",
+    ".",
+    ...hidden,
+  ];
+  const { status, stdout, stderr, error } = spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 5_000_000,
+  });
   // 1 means no matches. A search too broad for the buffer still returns its first matches.
   const overflow = (error as NodeJS.ErrnoException | undefined)?.code === "ENOBUFS";
-  if (!overflow && status !== 0 && status !== 1) throw new Error(`Search failed: ${stderr?.trim() || error?.message}`);
+  if (!overflow && status !== 0 && status !== 1)
+    throw new Error(`Search failed: ${stderr?.trim() || error?.message}`);
   return stdout
     .split("\n")
     .filter(Boolean)
@@ -53,15 +84,26 @@ function resolveWritablePath(root: string, path: string): string {
   const full = resolve(realpathSync(current), ...missing);
   if (!full.startsWith(base + sep)) throw new Error("Path is outside the project");
   // Case-insensitive because the default macOS filesystem is.
-  if (relative(base, full).split(sep).some((part) => [".git", ".weldon"].includes(part.toLowerCase()))) {
+  if (
+    relative(base, full)
+      .split(sep)
+      .some((part) => [".git", ".weldon"].includes(part.toLowerCase()))
+  ) {
     throw new Error("Weldon and Git state cannot be edited");
   }
   return full;
 }
 
-function editFile(root: string, path: string, oldText: string, newText: string, allowed: string[] | undefined): string {
+function editFile(
+  root: string,
+  path: string,
+  oldText: string,
+  newText: string,
+  allowed: string[] | undefined,
+): string {
   const full = resolveWritablePath(root, path);
-  if (!isFileAllowed(allowed, relative(realpathSync(root), full))) throw new Error(outOfScopeMessage([path], allowed!));
+  if (!isFileAllowed(allowed, relative(realpathSync(root), full)))
+    throw new Error(outOfScopeMessage([path], allowed!));
   if (!oldText) {
     if (existsSync(full)) throw new Error("File exists; provide old_text to change it");
     mkdirSync(dirname(full), { recursive: true });

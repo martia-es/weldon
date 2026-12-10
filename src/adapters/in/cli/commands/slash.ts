@@ -1,9 +1,13 @@
 // The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
 import { harnessMessage, type Session } from "../../../../application/agent/session.ts";
-import { offerNextDecisions, rejectAndAskForFix, type FlowDependencies } from "../../../../application/flow.ts";
-import { isClosed, type Task } from "../../../../domain/task/task.ts";
+import {
+  type FlowDependencies,
+  offerNextDecisions,
+  rejectAndAskForFix,
+} from "../../../../application/flow.ts";
 import { block, cancel, reopen, unblock } from "../../../../application/lifecycle.ts";
 import { activate, activeTask, type Workspace } from "../../../../application/workspace.ts";
+import { isClosed, type Task } from "../../../../domain/task/task.ts";
 import type { ActiveModel } from "../../../../ports/model.ts";
 import { INTRO } from "../guide.ts";
 import type { Menus } from "../ui/terminal.ts";
@@ -27,6 +31,7 @@ export interface CommandArguments {
 }
 
 /** What the loop must do afterwards: leave, or show the next step again. */
+// biome-ignore lint/suspicious/noConfusingVoidType: most commands return nothing.
 export type Outcome = "quit" | "repeat-hint" | void;
 
 /** The tasks a command can act on. */
@@ -52,7 +57,14 @@ interface Command {
 }
 
 const whichTask = (list: "open" | "blocked" | "closed") => (menus: Menus, tasks: Tasks) =>
-  menus.choose("Which task?", tasks[list].map(({ meta }) => ({ value: meta.id, label: `${meta.id}  ${meta.title}`, hint: meta.status })));
+  menus.choose(
+    "Which task?",
+    tasks[list].map(({ meta }) => ({
+      value: meta.id,
+      label: `${meta.id}  ${meta.title}`,
+      hint: meta.status,
+    })),
+  );
 
 const reason = (question: string) => async (menus: Menus) => (await menus.input(question))?.trim();
 
@@ -67,7 +79,8 @@ const COMMANDS: Command[] = [
   {
     name: "/approve",
     summary: "review and decide on the current task",
-    offered: ({ active }) => !active?.meta.blocked && ["definition", "todo", "verify"].includes(active?.meta.status ?? ""),
+    offered: ({ active }) =>
+      !active?.meta.blocked && ["definition", "todo", "verify"].includes(active?.meta.status ?? ""),
     // Brings back a menu that was dismissed.
     run: ({ flow }) => offerNextDecisions(flow),
   },
@@ -78,7 +91,8 @@ const COMMANDS: Command[] = [
     offered: ({ active }) => active?.meta.status === "verify",
     ask: reason("What is wrong?"),
     async run({ flow, task }, { text }) {
-      if (task?.meta.status !== "verify" || !text) return flow.ui.print("Usage, with a task in verify: /reject <reason>");
+      if (task?.meta.status !== "verify" || !text)
+        return flow.ui.print("Usage, with a task in verify: /reject <reason>");
       if (await rejectAndAskForFix(flow, task.meta.id, text)) await offerNextDecisions(flow);
     },
   },
@@ -99,7 +113,8 @@ const COMMANDS: Command[] = [
     name: "/block",
     args: "<reason>",
     summary: "stop the current task until something happens",
-    offered: ({ active }) => !!active && !active.meta.blocked && active.meta.status !== "backlog" && !isClosed(active.meta.status),
+    offered: ({ active }) =>
+      !!active && !active.meta.blocked && active.meta.status !== "backlog" && !isClosed(active.meta.status),
     ask: reason("Why?"),
     async run(context, { text }) {
       const { flow, task } = context;
@@ -174,7 +189,10 @@ const COMMANDS: Command[] = [
     offered: ({ closed }) => closed.length > 0,
     run({ flow }) {
       const closed = flow.workspace.registry.list(true).filter((t) => isClosed(t.meta.status));
-      flow.ui.print(closed.map(({ meta }) => `${meta.id}  ${meta.status.padEnd(10)}${meta.title}`).join("\n") || "Nothing finished yet");
+      flow.ui.print(
+        closed.map(({ meta }) => `${meta.id}  ${meta.status.padEnd(10)}${meta.title}`).join("\n") ||
+          "Nothing finished yet",
+      );
     },
   },
   {
@@ -186,14 +204,25 @@ const COMMANDS: Command[] = [
       let name = argument;
       if (!name) {
         const others = (await model.available()).filter((other) => other !== model.name);
-        name = await flow.ui.choose("Which model?", [model.name, ...others].map((value) => ({ value, label: value, hint: value === model.name ? "current" : undefined })));
+        name = await flow.ui.choose(
+          "Which model?",
+          [model.name, ...others].map((value) => ({
+            value,
+            label: value,
+            hint: value === model.name ? "current" : undefined,
+          })),
+        );
       }
       if (!name || name === model.name) return;
       await model.use(name);
       flow.ui.print(`Model: ${model.name}, for this session. "weldon setup" changes the default.`);
     },
   },
-  { name: "/details", summary: "expand the agent's last steps", run: ({ flow, details }) => flow.ui.print(details()) },
+  {
+    name: "/details",
+    summary: "expand the agent's last steps",
+    run: ({ flow, details }) => flow.ui.print(details()),
+  },
   {
     name: "/help",
     featured: true,
@@ -209,7 +238,10 @@ const COMMANDS: Command[] = [
 const usage = ({ name, args }: Command) => (args ? `${name} ${args}` : name);
 
 /** The commands worth knowing from the start. */
-export const featuredCommands = () => COMMANDS.filter((command) => command.featured).map(usage).join("  ");
+export const featuredCommands = () =>
+  COMMANDS.filter((command) => command.featured)
+    .map(usage)
+    .join("  ");
 
 const findCommand = (name: string) => COMMANDS.find((command) => command.name === name);
 
@@ -241,7 +273,10 @@ export async function pickCommand(workspace: Workspace, menus: Menus): Promise<s
     closed: workspace.registry.list(true).filter((t) => isClosed(t.meta.status)),
   };
   const offered = COMMANDS.filter((command) => command.offered?.(tasks) ?? true);
-  const name = await menus.search("Command", offered.map((c) => ({ value: c.name, label: `${c.name.padEnd(10)}${c.summary}` })));
+  const name = await menus.search(
+    "Command",
+    offered.map((c) => ({ value: c.name, label: `${c.name.padEnd(10)}${c.summary}` })),
+  );
   const command = name ? findCommand(name) : undefined;
   if (!command) return "";
   if (!command.ask) return command.name;

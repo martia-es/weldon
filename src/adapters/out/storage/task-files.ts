@@ -1,7 +1,14 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  isClosed,
+  parseTask,
+  serializeTask,
+  type Task,
+  type TaskType,
+  TEMPLATE_SECTIONS,
+} from "../../../domain/task/task.ts";
 import type { TaskRegistry } from "../../../ports/task-registry.ts";
-import { isClosed, parseTask, serializeTask, TEMPLATE_SECTIONS, type Task, type TaskType } from "../../../domain/task/task.ts";
 
 const TEMPLATE = TEMPLATE_SECTIONS.map((title) => `## ${title}\n`).join("\n");
 
@@ -16,7 +23,10 @@ export class FileTaskRegistry implements TaskRegistry {
 
   create(title: string, type: TaskType = "feature", now = new Date()): Task {
     mkdirSync(this.archive, { recursive: true });
-    const last = Math.max(0, ...[...this.ids(this.dir), ...this.ids(this.archive)].map((id) => Number(id.slice(2))));
+    const last = Math.max(
+      0,
+      ...[...this.ids(this.dir), ...this.ids(this.archive)].map((id) => Number(id.slice(2))),
+    );
     const task: Task = {
       meta: {
         id: `T-${String(last + 1).padStart(4, "0")}`,

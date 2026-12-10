@@ -19,7 +19,10 @@ test("text appears as it arrives, and steps stay collapsed", () => {
   answer.tool("git_commit", "Committed abc: a.ts", false);
   answer.text("Done.");
   answer.finish();
-  assert.match(stripVTControlCharacters(screen), /I will read the code\.\n[\s\S]*Committed abc[\s\S]*Done\.\n/);
+  assert.match(
+    stripVTControlCharacters(screen),
+    /I will read the code\.\n[\s\S]*Committed abc[\s\S]*Done\.\n/,
+  );
   assert.doesNotMatch(screen, /contents|\*\*/);
   assert.match(screen, /2 steps/);
   assert.match(log.join("\n"), /read_file[\s\S]*contents/);

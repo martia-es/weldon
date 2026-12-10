@@ -1,15 +1,28 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { allowsNetwork, DEFAULT_METHODOLOGY, parseMethodology, serializeMethodology } from "../src/domain/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
+import {
+  allowsNetwork,
+  DEFAULT_METHODOLOGY,
+  parseMethodology,
+  serializeMethodology,
+} from "../src/domain/workflow/methodology.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
@@ -25,11 +38,16 @@ function setup() {
   registry.save(task);
   const workspace: Workspace = {
     ...localMachine(),
-    root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", activeTaskId: task.meta.id,
+    root,
+    registry,
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s1",
+    activeTaskId: task.meta.id,
     preexistingChanges: new Set(localMachine().repository.uncommittedFiles(root)),
   };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
-  const edit = (path: string, new_text: string, old_text = "") => call("edit_file", { path, old_text, new_text });
+  const edit = (path: string, new_text: string, old_text = "") =>
+    call("edit_file", { path, old_text, new_text });
   return { root, git, registry, workspace, call, edit };
 }
 
@@ -40,7 +58,10 @@ test("implementation tools exist only while in progress", () => {
   assert.ok(names().includes("bash"));
   for (const status of ["backlog", "definition", "todo", "verify", "done"] as const) {
     task.meta.status = status;
-    assert.ok(!names().includes("bash") && !names().includes("edit_file") && !names().includes("git_commit"), status);
+    assert.ok(
+      !names().includes("bash") && !names().includes("edit_file") && !names().includes("git_commit"),
+      status,
+    );
   }
 });
 
@@ -124,7 +145,16 @@ test("sandboxed commands cannot read credentials, even by renaming them", { skip
     const argv = sandboxCommand(home, ["/bin/bash", "-c", command], { home });
     return execFileSync(argv[0]!, argv.slice(1), { cwd: home, stdio: "pipe" }).toString();
   };
-  for (const command of ["cat .ssh/id_rsa", "cat .env", "cat .ENV", "cat .env.local", "mv .env x && cat x", "ln .env y && cat y", "mv .ssh z && cat z/id_rsa", "cp -c .env c && cat c"]) {
+  for (const command of [
+    "cat .ssh/id_rsa",
+    "cat .env",
+    "cat .ENV",
+    "cat .env.local",
+    "mv .env x && cat x",
+    "ln .env y && cat y",
+    "mv .ssh z && cat z/id_rsa",
+    "cp -c .env c && cat c",
+  ]) {
     assert.throws(() => sh(command), command);
   }
   assert.match(sh("echo fine > app.env && cat app.env"), /fine/);
@@ -133,7 +163,9 @@ test("sandboxed commands cannot read credentials, even by renaming them", { skip
 // 192.0.2.1 is reserved for documentation: a blocked connection fails at once, and nothing real is ever contacted.
 const external = `node -e 'const s = require("net").connect(80, "192.0.2.1"); s.on("error", (e) => { console.log(e.code); process.exit() }); setTimeout(() => { console.log("not blocked"); process.exit() }, 300)'`;
 
-test("sandboxed commands only reach this machine unless the user allows more", { skip: !hasSandbox() }, async () => {
+test("sandboxed commands only reach this machine unless the user allows more", {
+  skip: !hasSandbox(),
+}, async () => {
   const { workspace, call } = setup();
   assert.match(await call("bash", { command: external }), /EPERM/);
   workspace.methodology = { ...DEFAULT_METHODOLOGY, network: "setup" };
@@ -142,9 +174,13 @@ test("sandboxed commands only reach this machine unless the user allows more", {
   assert.doesNotMatch(await call("bash", { command: external }), /EPERM/);
 });
 
-test("tests can still use localhost and their own sockets without network", { skip: !hasSandbox() }, async () => {
+test("tests can still use localhost and their own sockets without network", {
+  skip: !hasSandbox(),
+}, async () => {
   const { root, call } = setup();
-  writeFileSync(join(root, "local.cjs"), `
+  writeFileSync(
+    join(root, "local.cjs"),
+    `
     const net = require("net");
     const check = (...where) => new Promise((done, fail) => {
       const server = net.createServer((c) => c.end("ok")).on("error", fail).listen(...where, () => {
@@ -154,7 +190,8 @@ test("tests can still use localhost and their own sockets without network", { sk
       });
     });
     check(0).then(() => check(0, "127.0.0.1")).then(() => check(0, "::1")).then(() => check("t.sock")).then(() => console.log("all reachable"));
-  `);
+  `,
+  );
   assert.match(await call("bash", { command: "node local.cjs" }), /all reachable/);
 });
 
@@ -162,5 +199,13 @@ test("the network setting is validated, kept, and gives setup network only befor
   const text = serializeMethodology({ ...DEFAULT_METHODOLOGY, network: "all" });
   assert.equal(parseMethodology(text).network, "all");
   assert.throws(() => parseMethodology(text.replace("network: all", "network: yes")), /unknown network/);
-  assert.deepEqual([allowsNetwork({}), allowsNetwork({}, true), allowsNetwork({ network: "none" }, true), allowsNetwork({ network: "all" })], [false, true, false, true]);
+  assert.deepEqual(
+    [
+      allowsNetwork({}),
+      allowsNetwork({}, true),
+      allowsNetwork({ network: "none" }, true),
+      allowsNetwork({ network: "all" }),
+    ],
+    [false, true, false, true],
+  );
 });

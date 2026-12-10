@@ -5,18 +5,25 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn } from "../src/application/agent/loop.ts";
-import { sessionFile } from "../src/adapters/out/storage/session-files.ts";
-import { Session } from "../src/application/agent/session.ts";
-import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
+import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
+import { sessionFile } from "../src/adapters/out/storage/session-files.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { runTurn } from "../src/application/agent/loop.ts";
+import { Session } from "../src/application/agent/session.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function workspaceAt(root: string): Workspace {
-  return { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
+  return {
+    ...localMachine(),
+    root,
+    registry: new FileTaskRegistry(root),
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s1",
+    preexistingChanges: new Set(),
+  };
 }
 
 test("a long conversation is summarized for the model and kept whole on disk", async () => {
@@ -34,16 +41,27 @@ test("a long conversation is summarized for the model and kept whole on disk", a
     fauxAssistantMessage("THE SUMMARY"),
     fauxAssistantMessage("done"),
   ]);
-  await runTurn("read it", { provider, workspace: workspaceAt(root), session, signal: new AbortController().signal });
+  await runTurn("read it", {
+    provider,
+    workspace: workspaceAt(root),
+    session,
+    signal: new AbortController().signal,
+  });
 
   const sent = session.messagesForModel();
   assert.match(String(sent[0]!.content), /THE SUMMARY/);
   assert.doesNotMatch(JSON.stringify(sent), /old request/);
   // The call stays with its result.
-  assert.deepEqual(sent.map((m) => m.role), ["user", "assistant", "toolResult", "assistant"]);
+  assert.deepEqual(
+    sent.map((m) => m.role),
+    ["user", "assistant", "toolResult", "assistant"],
+  );
 
   const resumed = new Session(sessionFile(path));
-  assert.deepEqual(resumed.messagesForModel().map((m) => m.role), sent.map((m) => m.role));
+  assert.deepEqual(
+    resumed.messagesForModel().map((m) => m.role),
+    sent.map((m) => m.role),
+  );
   assert.match(JSON.stringify(resumed.messages), /old request/);
 });
 
@@ -64,7 +82,10 @@ test("search takes patterns and skips ignored and secret files", async () => {
   writeFileSync(join(root, "dist.js"), "const built = 1;\n");
   writeFileSync(join(root, ".env"), "const SECRET=1\n");
   const workspace = workspaceAt(root);
-  assert.equal(await runTool(workspace, "search", { pattern: "^(const|let) " }), "a.js:1: const one = 1;\na.js:2: let two = 2;");
+  assert.equal(
+    await runTool(workspace, "search", { pattern: "^(const|let) " }),
+    "a.js:1: const one = 1;\na.js:2: let two = 2;",
+  );
   assert.equal(await runTool(workspace, "search", { pattern: "absent" }), "No matches");
   await assert.rejects(runTool(workspace, "search", { pattern: "(" }), /Search failed/);
   assert.equal(await runTool(workspace, "read_file", { path: "a.js", offset: 2, limit: 1 }), "let two = 2;");

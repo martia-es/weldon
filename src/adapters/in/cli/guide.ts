@@ -1,8 +1,9 @@
 // Tells the user what is expected from them. Plain text: the model never sees it.
-import type { Methodology } from "../../../domain/workflow/methodology.ts";
-import { openQuestions, type Task } from "../../../domain/task/task.ts";
-import { approveDefinition } from "../../../domain/workflow/transitions.ts";
+
 import { isReadyToApprove } from "../../../application/flow.ts";
+import { openQuestions, type Task } from "../../../domain/task/task.ts";
+import type { Methodology } from "../../../domain/workflow/methodology.ts";
+import { approveDefinition } from "../../../domain/workflow/transitions.ts";
 
 /** How the work goes, at the top of /help. */
 export const INTRO = `
@@ -31,17 +32,21 @@ export function placeholder(task: Task | undefined): string {
 /** What the user can do now, given the active task. */
 export function nextStep(task: Task | undefined, methodology: Methodology, openTasks = 0): string {
   if (!task) {
-    const resume = openTasks > 0 ? ` Or resume one of your ${openTasks} open tasks: /board, then /task <id>.` : "";
+    const resume =
+      openTasks > 0 ? ` Or resume one of your ${openTasks} open tasks: /board, then /task <id>.` : "";
     return `Describe what you want to build or fix, e.g. "the login form should reject empty passwords".${resume}`;
   }
-  if (task.meta.blocked) return `This task is blocked: ${task.meta.blocked.reason}. Once ${task.meta.blocked.unblock_when}, type /unblock.`;
+  if (task.meta.blocked)
+    return `This task is blocked: ${task.meta.blocked.reason}. Once ${task.meta.blocked.unblock_when}, type /unblock.`;
   switch (task.meta.status) {
     case "backlog":
       return 'The need is captured. Type "define it" to work out the details together.';
     case "definition": {
       const open = openQuestions(task.body);
-      if (open.length > 0) return `${open.length} open question${open.length === 1 ? "" : "s"}. Type /approve to answer from a menu, or just write your answer.`;
-      if (isReadyToApprove(task, methodology)) return "The definition is ready. Say what to change, or /approve to see the menu again.";
+      if (open.length > 0)
+        return `${open.length} open question${open.length === 1 ? "" : "s"}. Type /approve to answer from a menu, or just write your answer.`;
+      if (isReadyToApprove(task, methodology))
+        return "The definition is ready. Say what to change, or /approve to see the menu again.";
       const { result } = approveDefinition(task, "preview", { methodology });
       return `The definition is incomplete (${result.ok ? "" : result.reasons.join("; ")}). Ask the agent to complete it.`;
     }

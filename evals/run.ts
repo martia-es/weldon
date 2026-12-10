@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { INSTRUCTIONS } from "../src/application/agent/prompt.ts";
 import { loadProvider } from "../src/adapters/out/model/pi-ai.ts";
+import { INSTRUCTIONS } from "../src/application/agent/prompt.ts";
 import { CASES } from "./dataset/cases.ts";
-import { runCase, type CaseResult } from "./lib/runner.ts";
+import { type CaseResult, runCase } from "./lib/runner.ts";
 
 const { values } = parseArgs({
   options: {
@@ -26,17 +26,25 @@ const { values } = parseArgs({
 const maxCost = Number(values["max-cost"]);
 if (!(maxCost > 0)) throw new Error("Set a budget in USD with --max-cost");
 
-let cases = CASES.filter((c) => (values.case ? c.id === values.case : values.split === "all" || c.split === values.split));
+let cases = CASES.filter((c) =>
+  values.case ? c.id === values.case : values.split === "all" || c.split === values.split,
+);
 const order = (id: string) => createHash("sha256").update(id).digest("hex");
-if (values.sample) cases = [...cases].sort((a, b) => order(a.id).localeCompare(order(b.id))).slice(0, Number(values.sample));
-if (values.ids) cases = values.ids.split(",").map((id) => CASES.find((c) => c.id === id)!).filter(Boolean);
+if (values.sample)
+  cases = [...cases].sort((a, b) => order(a.id).localeCompare(order(b.id))).slice(0, Number(values.sample));
+if (values.ids)
+  cases = values.ids
+    .split(",")
+    .map((id) => CASES.find((c) => c.id === id)!)
+    .filter(Boolean);
 if (cases.length === 0) throw new Error("No case matches");
 const instructions = values.instructions ? readFileSync(values.instructions, "utf8") : INSTRUCTIONS;
 const { provider, name } = loadProvider();
 const results: CaseResult[] = [];
 let cost = 0;
 let failuresInARow = 0;
-const out = values.out ?? join(import.meta.dirname, "results", `${new Date().toISOString().replace(/:/g, "-")}.json`);
+const out =
+  values.out ?? join(import.meta.dirname, "results", `${new Date().toISOString().replace(/:/g, "-")}.json`);
 mkdirSync(dirname(out), { recursive: true });
 
 const queue = Array.from({ length: Number(values.repeat) }, () => cases).flat();
@@ -61,7 +69,8 @@ if (cost >= maxCost) console.log(`Budget of $${maxCost} reached: stopped.`);
 if (failuresInARow >= 8) console.log("Stopped after 8 failures in a row: check the API key and model.");
 
 const valid = results.filter((r) => !r.error);
-const mean = (pick: (r: CaseResult) => number) => (valid.length ? valid.reduce((s, r) => s + pick(r), 0) / valid.length : 0);
+const mean = (pick: (r: CaseResult) => number) =>
+  valid.length ? valid.reduce((s, r) => s + pick(r), 0) / valid.length : 0;
 const summary = {
   model: name,
   split: values.split,
@@ -73,13 +82,15 @@ const summary = {
   score: mean((r) => r.score),
   cost,
 };
-const average = (part: CaseResult[]) => Math.round((part.reduce((sum, r) => sum + r.score, 0) / part.length) * 100) / 100;
+const average = (part: CaseResult[]) =>
+  Math.round((part.reduce((sum, r) => sum + r.score, 0) / part.length) * 100) / 100;
 /** Score for every value of every dimension of the coverage matrix. */
-const coverage = (["language", "codeLanguage", "task", "ambiguity", "user", "shape"] as const).flatMap((dimension) =>
-  [...new Set(cases.map((c) => c[dimension]))].flatMap((value) => {
-    const part = valid.filter((r) => cases.find((c) => c.id === r.id)![dimension] === value);
-    return part.length ? [{ dimension, value, runs: part.length, score: average(part) }] : [];
-  }),
+const coverage = (["language", "codeLanguage", "task", "ambiguity", "user", "shape"] as const).flatMap(
+  (dimension) =>
+    [...new Set(cases.map((c) => c[dimension]))].flatMap((value) => {
+      const part = valid.filter((r) => cases.find((c) => c.id === r.id)![dimension] === value);
+      return part.length ? [{ dimension, value, runs: part.length, score: average(part) }] : [];
+    }),
 );
 console.log(summary);
 console.table(coverage);

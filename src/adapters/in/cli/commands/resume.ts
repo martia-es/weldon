@@ -8,7 +8,11 @@ const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : 
 export async function chooseSession(past: SessionSummary[], wanted: string | undefined): Promise<string> {
   const chosen = wanted ? past.find((s) => s.id === wanted)?.id : past[0]?.id;
   if (!chosen) {
-    console.error(wanted ? `Session not found in this project: ${wanted}` : "There are no sessions to resume in this project");
+    console.error(
+      wanted
+        ? `Session not found in this project: ${wanted}`
+        : "There are no sessions to resume in this project",
+    );
     process.exit(1);
   }
   if (wanted || !process.stdin.isTTY) return chosen;

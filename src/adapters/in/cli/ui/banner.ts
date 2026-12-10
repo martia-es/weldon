@@ -19,7 +19,9 @@ function gradient(line: string): string {
   return `${chars.join("")}\x1b[39m`;
 }
 
-const version: string = JSON.parse(readFileSync(new URL("../../../../../package.json", import.meta.url), "utf8")).version;
+const version: string = JSON.parse(
+  readFileSync(new URL("../../../../../package.json", import.meta.url), "utf8"),
+).version;
 
 /** Logo with up to three lines of text beside it. */
 export function logo(details: string[] = []): string {
@@ -38,12 +40,15 @@ function box(): string {
   const footer = featuredCommands();
   const width = Math.max(footer.length, ...STEPS.map(([, text]) => 13 + text.length)) + 4;
   const edge = (text: string) => styleText("green", text);
-  const row = (plain = "", styled = plain) => `${edge("│")}  ${styled}${" ".repeat(width - 2 - plain.length)}${edge("│")}`;
+  const row = (plain = "", styled = plain) =>
+    `${edge("│")}  ${styled}${" ".repeat(width - 2 - plain.length)}${edge("│")}`;
   return [
     edge(`╭${"─".repeat(width)}╮`),
     row(title, styleText("bold", title)),
     row(),
-    ...STEPS.map(([step, text]) => row(`${step.padEnd(13)}${text}`, `${styleText("cyan", step.padEnd(13))}${text}`)),
+    ...STEPS.map(([step, text]) =>
+      row(`${step.padEnd(13)}${text}`, `${styleText("cyan", step.padEnd(13))}${text}`),
+    ),
     row(),
     row(footer, styleText("gray", footer)),
     edge(`╰${"─".repeat(width)}╯`),

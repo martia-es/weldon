@@ -1,12 +1,13 @@
 // The agent loop: send the conversation to the model, run the tools it asks for, and repeat until it just answers.
-import { compactIfNeeded } from "./compact.ts";
-import type { Session } from "./session.ts";
+
 import type { AssistantMessage, Message, ModelProvider } from "../../ports/model.ts";
-import { systemPrompt } from "./prompt.ts";
-import { allowedToolDefinitions, runTool } from "./tools/index.ts";
-import { activeTask, type Workspace } from "../workspace.ts";
-import { observedProvider } from "../telemetry.ts";
 import { uncommittedSessionFiles } from "../preexisting-changes.ts";
+import { observedProvider } from "../telemetry.ts";
+import { activeTask, type Workspace } from "../workspace.ts";
+import { compactIfNeeded } from "./compact.ts";
+import { systemPrompt } from "./prompt.ts";
+import type { Session } from "./session.ts";
+import { allowedToolDefinitions, runTool } from "./tools/index.ts";
 
 const DEFAULT_MAX_STEPS = 20;
 
@@ -80,7 +81,12 @@ async function requestReply(options: RunOptions): Promise<AssistantMessage | und
   if (signal.aborted) return undefined;
 
   let reply: AssistantMessage | undefined;
-  for await (const event of provider.stream({ system, messages: session.messagesForModel(), tools, signal })) {
+  for await (const event of provider.stream({
+    system,
+    messages: session.messagesForModel(),
+    tools,
+    signal,
+  })) {
     if (event.type === "text") options.onText?.(event.delta);
     else reply = event.message;
   }
@@ -96,13 +102,18 @@ async function requestReply(options: RunOptions): Promise<AssistantMessage | und
 }
 
 /** Runs one tool the model asked for, and records the result so the model sees it. */
-async function runToolCall(toolCall: ToolCallRequest, reply: AssistantMessage, options: RunOptions): Promise<void> {
+async function runToolCall(
+  toolCall: ToolCallRequest,
+  reply: AssistantMessage,
+  options: RunOptions,
+): Promise<void> {
   const { workspace, session, signal } = options;
   let output: string;
   let isError = true;
 
   if (signal.aborted) output = "Cancelled by the user";
-  else if (reply.stopReason === "length") output = "Not executed: the response was truncated. Repeat the call.";
+  else if (reply.stopReason === "length")
+    output = "Not executed: the response was truncated. Repeat the call.";
   else {
     options.onToolStart?.(toolCall.name, toolCall.arguments);
     const endTrace = workspace.telemetry?.start("tool", toolCall.name, toolCall.arguments);
@@ -116,12 +127,23 @@ async function runToolCall(toolCall: ToolCallRequest, reply: AssistantMessage, o
   }
 
   options.onToolResult?.(toolCall.name, output, isError);
-  session.addMessage({ role: "toolResult", toolCallId: toolCall.id, toolName: toolCall.name, content: [{ type: "text", text: output }], isError, timestamp: Date.now() });
+  session.addMessage({
+    role: "toolResult",
+    toolCallId: toolCall.id,
+    toolName: toolCall.name,
+    content: [{ type: "text", text: output }],
+    isError,
+    timestamp: Date.now(),
+  });
 }
 
 /** The text of every reply in these messages. */
 function textShownToUser(messages: Message[]): string {
   return messages
-    .flatMap((message) => (message.role === "assistant" ? message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])) : []))
+    .flatMap((message) =>
+      message.role === "assistant"
+        ? message.content.flatMap((block) => (block.type === "text" ? [block.text] : []))
+        : [],
+    )
     .join("\n\n");
 }

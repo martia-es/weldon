@@ -4,7 +4,10 @@ import { relative, resolve } from "node:path";
 import type { CommandRunner, Repository } from "../../../ports/machine.ts";
 
 const git = (root: string, ...args: string[]) =>
-  execFileSync("git", ["--literal-pathspecs", ...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"] }).toString();
+  execFileSync("git", ["--literal-pathspecs", ...args], {
+    cwd: root,
+    stdio: ["ignore", "pipe", "pipe"],
+  }).toString();
 
 export function gitRepository(runner: CommandRunner): Repository {
   return {

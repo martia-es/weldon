@@ -3,14 +3,14 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runInit } from "../src/application/init.ts";
 import { piCatalog } from "../src/adapters/out/model/pi-ai.ts";
+import { loadMethodology } from "../src/adapters/out/storage/methodology-file.ts";
 import { projectSetup } from "../src/adapters/out/storage/project-setup.ts";
 import { userSettings } from "../src/adapters/out/storage/user-settings.ts";
-import { loadMethodology } from "../src/adapters/out/storage/methodology-file.ts";
+import { runInit } from "../src/application/init.ts";
+import { runSetup } from "../src/application/setup.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import type { Prompter } from "../src/ports/prompter.ts";
-import { runSetup } from "../src/application/setup.ts";
 
 const setup = (prompt: Prompter, home: string) => runSetup(prompt, userSettings(home), piCatalog(home));
 const init = (prompt: Prompter, root: string, home: string) => runInit(prompt, projectSetup(root, home));
@@ -38,7 +38,10 @@ function scripted(...answers: unknown[]): Prompter {
 test("setup saves the model and a private key, keeping other variables", async () => {
   const home = temp();
   await setup(scripted(0, 0, "sk-test", false, 0), home);
-  assert.match(readFileSync(join(home, ".weldon", "config.yaml"), "utf8"), /model: anthropic\/claude-sonnet-5-5/);
+  assert.match(
+    readFileSync(join(home, ".weldon", "config.yaml"), "utf8"),
+    /model: anthropic\/claude-sonnet-5-5/,
+  );
   const env = join(home, ".weldon", ".env");
   writeFileSync(env, `OTHER=1\n${readFileSync(env, "utf8")}`);
   await setup(scripted(0, 1, false, "sk-new", false, 0), home);
@@ -51,7 +54,11 @@ test("init writes the default methodology with the detected checks", async () =>
   writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
   // default, keep the detected check, no custom check, deliver with a PR, ignore .weldon
   await init(scripted(0, undefined, false, 0, true), root, home);
-  assert.deepEqual(loadMethodology(root, home), { ...DEFAULT_METHODOLOGY, checks: { test: "npm run test" }, delivery: "pr" });
+  assert.deepEqual(loadMethodology(root, home), {
+    ...DEFAULT_METHODOLOGY,
+    checks: { test: "npm run test" },
+    delivery: "pr",
+  });
   assert.equal(readFileSync(join(root, ".gitignore"), "utf8"), ".weldon/\n");
 });
 
@@ -59,7 +66,10 @@ test("init copies the personal methodology untouched when it has checks", async 
   const [root, home] = [temp(), temp()];
   await setup(scripted(0, 0, "sk-test", false, 1, [1, 2, 3, 4, 5], "Be brief."), home);
   const personal = join(home, ".weldon", "methodology.md");
-  const content = readFileSync(personal, "utf8").replace("checks: {}", "# mine\ndelivery: local\nchecks: { test: make test }");
+  const content = readFileSync(personal, "utf8").replace(
+    "checks: {}",
+    "# mine\ndelivery: local\nchecks: { test: make test }",
+  );
   writeFileSync(personal, content);
   await init(scripted(1, false), root, home);
   assert.equal(readFileSync(join(root, ".weldon", "methodology.md"), "utf8"), content);

@@ -1,5 +1,5 @@
-import type { ToolDefinition } from "../../../ports/model.ts";
 import type { Status, Task } from "../../../domain/task/task.ts";
+import type { ToolDefinition } from "../../../ports/model.ts";
 import type { Workspace } from "../../workspace.ts";
 
 export interface ToolCall {
@@ -18,7 +18,11 @@ export interface Tool {
 
 export const stringType = { type: "string" } as const;
 
-export const defineTool = (name: string, description: string, properties: Record<string, object>): ToolDefinition => ({
+export const defineTool = (
+  name: string,
+  description: string,
+  properties: Record<string, object>,
+): ToolDefinition => ({
   name,
   description,
   parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false },

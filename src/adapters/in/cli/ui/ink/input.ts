@@ -1,7 +1,8 @@
 // The input box with the status line under it.
+
+import { Box, type Key, Text, useInput, useStdout, useWindowSize } from "ink";
 import { createElement as h, useRef, useState } from "react";
-import { Box, Text, useInput, useStdout, useWindowSize } from "ink";
-import { edit, EMPTY, type Line } from "./line.ts";
+import { EMPTY, edit, type Line } from "./line.ts";
 import type { ViewProps } from "./mount.ts";
 
 export interface InputOptions {
@@ -12,6 +13,10 @@ export interface InputOptions {
   expand?(): string;
 }
 
+/** Ctrl+C, or Ctrl+D on an empty line. */
+const isExit = (input: string, key: Key, text: string) =>
+  key.ctrl && (input === "c" || (input === "d" && !text));
+
 /** The typed line, "/" to open the command menu, or undefined to leave. */
 export function inputView({ status, placeholder, history, expand }: InputOptions) {
   return function Input({ done }: ViewProps<string | undefined>) {
@@ -20,13 +25,19 @@ export function inputView({ status, placeholder, history, expand }: InputOptions
     const current = useRef<Line>(EMPTY);
     const { write } = useStdout();
     const { columns } = useWindowSize();
-    useInput((input, key) => {
-      if (key.ctrl && (input === "c" || (input === "d" && !current.current.text))) return done(undefined);
-      if (key.ctrl && input === "o") return void (expand && write(`\n${expand()}\n\n`));
-      if (key.return) return done(current.current.text);
+    const type = (input: string, key: Key) => {
       current.current = edit(current.current, input, key, history);
       setLine(current.current);
       if (current.current.text === "/" && input === "/") done("/");
+    };
+    useInput((input, key) => {
+      if (isExit(input, key, current.current.text)) return done(undefined);
+      if (key.ctrl && input === "o") {
+        if (expand) write(`\n${expand()}\n\n`);
+        return;
+      }
+      if (key.return) return done(current.current.text);
+      type(input, key);
     });
     const { text, cursor } = line;
     return h(

@@ -44,11 +44,18 @@ export function listSessions(dir: string): SessionSummary[] {
     .map((file) => {
       const path = join(dir, file);
       const asked = new Session(sessionFile(path)).messages.flatMap((message) =>
-        message.role === "user" && typeof message.content === "string" && !message.content.startsWith("[Weldon]")
+        message.role === "user" &&
+        typeof message.content === "string" &&
+        !message.content.startsWith("[Weldon]")
           ? [message.content.replace(/\s+/g, " ").trim()]
           : [],
       );
-      return { id: file.slice(0, -".jsonl".length), used: statSync(path).mtime, title: asked[0] ?? "(no messages)", last: asked.at(-1) ?? "" };
+      return {
+        id: file.slice(0, -".jsonl".length),
+        used: statSync(path).mtime,
+        title: asked[0] ?? "(no messages)",
+        last: asked.at(-1) ?? "",
+      };
     })
     .sort((a, b) => b.used.getTime() - a.used.getTime());
 }

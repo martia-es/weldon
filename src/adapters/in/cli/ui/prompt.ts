@@ -1,8 +1,6 @@
 // The setup and init questions, asked in the terminal.
 import * as clack from "@clack/prompts";
-
-import type { Option } from "../../../../ports/prompter.ts";
-import type { Prompter } from "../../../../ports/prompter.ts";
+import type { Option, Prompter } from "../../../../ports/prompter.ts";
 
 export type { Option };
 
@@ -20,7 +18,12 @@ export function terminalPrompter(): Prompter {
   return {
     say: (text) => clack.log.message(text.trim()),
     choose: <T>(message: string, options: Option<T>[]) =>
-      answered<T>(clack.select<T>({ message: message.trim(), options: options as Parameters<typeof clack.select<T>>[0]["options"] })),
+      answered<T>(
+        clack.select<T>({
+          message: message.trim(),
+          options: options as Parameters<typeof clack.select<T>>[0]["options"],
+        }),
+      ),
     checklist: <T>(message: string, options: Option<T>[]) =>
       answered<T[]>(
         clack.multiselect<T>({
@@ -31,10 +34,13 @@ export function terminalPrompter(): Prompter {
         }),
       ),
     async input(message, fallback = "") {
-      const answer = await answered<string | undefined>(clack.text({ message: message.trim(), placeholder: fallback, defaultValue: fallback }));
+      const answer = await answered<string | undefined>(
+        clack.text({ message: message.trim(), placeholder: fallback, defaultValue: fallback }),
+      );
       return answer?.trim() || fallback;
     },
-    confirm: (message, initialValue = true) => answered<boolean>(clack.confirm({ message: message.trim(), initialValue })),
+    confirm: (message, initialValue = true) =>
+      answered<boolean>(clack.confirm({ message: message.trim(), initialValue })),
     async secret(message) {
       return (await answered<string | undefined>(clack.password({ message: message.trim() })))?.trim() ?? "";
     },

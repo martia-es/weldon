@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { edit, EMPTY } from "../src/adapters/in/cli/ui/ink/line.ts";
 import { move } from "../src/adapters/in/cli/ui/ink/board.ts";
-import { colorDiff, type Column } from "../src/adapters/in/cli/ui/views.ts";
+import { EMPTY, edit } from "../src/adapters/in/cli/ui/ink/line.ts";
+import { type Column, colorDiff } from "../src/adapters/in/cli/ui/views.ts";
 
 test("the input line is edited at the cursor and recalls what was sent", () => {
   let line = edit(EMPTY, "helo", {});

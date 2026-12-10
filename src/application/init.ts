@@ -1,7 +1,15 @@
 // `weldon init`: gives a project its own methodology file.
-import { DEFAULT_METHODOLOGY, parseMethodology, serializeMethodology, type Condition, type Delivery, type Gates, type Methodology } from "../domain/workflow/methodology.ts";
-import type { Prompter } from "../ports/prompter.ts";
+import {
+  type Condition,
+  DEFAULT_METHODOLOGY,
+  type Delivery,
+  type Gates,
+  type Methodology,
+  parseMethodology,
+  serializeMethodology,
+} from "../domain/workflow/methodology.ts";
 import type { ProjectSetup } from "../ports/project-setup.ts";
+import type { Prompter } from "../ports/prompter.ts";
 
 // Only these can be turned off. Without a file list any file may be edited, and without
 // approvals the agent could move its own work to Done.
@@ -18,11 +26,18 @@ export async function buildMethodology(prompt: Prompter): Promise<Methodology> {
   prompt.say("\nA methodology lists what a task needs before it can move forward.");
   prompt.say("Always required: acceptance criteria, the list of files the agent may change,");
   prompt.say("your approval of the definition, and your approval of the result.\n");
-  const kept = await prompt.checklist("What else should a task require? Untick what you do not want.", OPTIONAL);
+  const kept = await prompt.checklist(
+    "What else should a task require? Untick what you do not want.",
+    OPTIONAL,
+  );
   const skipped = new Set(OPTIONAL.map((o) => o.value).filter((condition) => !kept.includes(condition)));
   const filter = (gates: Gates): Gates =>
-    Object.fromEntries(Object.entries(gates).map(([status, list]) => [status, list.filter((c) => !skipped.has(c))]));
-  const guidance = await prompt.input("\nInstructions the agent should always follow, in one line (Enter to skip)");
+    Object.fromEntries(
+      Object.entries(gates).map(([status, list]) => [status, list.filter((c) => !skipped.has(c))]),
+    );
+  const guidance = await prompt.input(
+    "\nInstructions the agent should always follow, in one line (Enter to skip)",
+  );
   return {
     checks: {},
     gates: filter(DEFAULT_METHODOLOGY.gates),
@@ -35,7 +50,9 @@ export async function buildMethodology(prompt: Prompter): Promise<Methodology> {
 export function detectChecks(project: ProjectSetup): Record<string, string> {
   try {
     const { scripts = {} } = JSON.parse(project.read("package.json") ?? "{}");
-    const found = ["typecheck", "lint", "test"].filter((name) => scripts[name] && !scripts[name].includes("no test specified"));
+    const found = ["typecheck", "lint", "test"].filter(
+      (name) => scripts[name] && !scripts[name].includes("no test specified"),
+    );
     return Object.fromEntries(found.map((name) => [name, `npm run ${name}`]));
   } catch {
     return {};
@@ -46,7 +63,12 @@ async function askChecks(prompt: Prompter, project: ProjectSetup): Promise<Recor
   prompt.say("\nChecks are commands Weldon runs before you accept a result. A failing check blocks Done.");
   const found = Object.entries(detectChecks(project));
   const checks: Record<string, string> = Object.fromEntries(
-    found.length ? await prompt.checklist("Which of these project commands should be checks?", found.map((entry) => ({ value: entry, label: entry[1] }))) : [],
+    found.length
+      ? await prompt.checklist(
+          "Which of these project commands should be checks?",
+          found.map((entry) => ({ value: entry, label: entry[1] })),
+        )
+      : [],
   );
   while (await prompt.confirm("Add a check command of your own?", false)) {
     const command = await prompt.input("Command, e.g. pytest");
@@ -55,7 +77,8 @@ async function askChecks(prompt: Prompter, project: ProjectSetup): Promise<Recor
     while (name in checks) name += "-2";
     checks[name] = command;
   }
-  if (Object.keys(checks).length === 0) prompt.say("No checks: nothing will be executed during verification.");
+  if (Object.keys(checks).length === 0)
+    prompt.say("No checks: nothing will be executed during verification.");
   return checks;
 }
 
@@ -66,27 +89,51 @@ const INSTALL: [string, string][] = [
   ["uv.lock", "uv sync"],
 ];
 
-async function askDelivery(prompt: Prompter, project: ProjectSetup): Promise<Pick<Methodology, "delivery" | "setup">> {
+async function askDelivery(
+  prompt: Prompter,
+  project: ProjectSetup,
+): Promise<Pick<Methodology, "delivery" | "setup">> {
   const delivery = await prompt.choose<Delivery>("How should each task be built and delivered?", [
-    { value: "pr", label: "Own worktree, then push and open a PR", hint: "needs a Git remote and the gh CLI" },
+    {
+      value: "pr",
+      label: "Own worktree, then push and open a PR",
+      hint: "needs a Git remote and the gh CLI",
+    },
     { value: "local", label: "Own worktree, keep the branch", hint: "you merge it yourself" },
-    { value: "none", label: "In this folder", hint: "no branch; uncommitted work of yours can block commits" },
+    {
+      value: "none",
+      label: "In this folder",
+      hint: "no branch; uncommitted work of yours can block commits",
+    },
   ]);
   const install = INSTALL.find(([lock]) => project.read(lock) !== undefined)?.[1];
-  const prepare = delivery !== "none" && install && (await prompt.confirm(`A new worktree has no dependencies. Run "${install}" in each one?`));
+  const prepare =
+    delivery !== "none" &&
+    install &&
+    (await prompt.confirm(`A new worktree has no dependencies. Run "${install}" in each one?`));
   return { delivery, ...(prepare ? { setup: install } : {}) };
 }
 
 /** The chosen starting point, with the original text when it is copied from the personal one. */
-async function chooseMethodology(prompt: Prompter, project: ProjectSetup): Promise<{ methodology: Methodology; copied?: string }> {
+async function chooseMethodology(
+  prompt: Prompter,
+  project: ProjectSetup,
+): Promise<{ methodology: Methodology; copied?: string }> {
   const { personal } = project.paths;
   const saved = project.personalMethodology();
   const options = [
-    { value: "default", label: "Weldon default", hint: "Full definition, your approval before coding and before Done. Good starting point." },
-    ...(saved !== undefined ? [{ value: "personal", label: "Your personal methodology", hint: `Copied from ${personal}` }] : []),
+    {
+      value: "default",
+      label: "Weldon default",
+      hint: "Full definition, your approval before coding and before Done. Good starting point.",
+    },
+    ...(saved !== undefined
+      ? [{ value: "personal", label: "Your personal methodology", hint: `Copied from ${personal}` }]
+      : []),
     { value: "new", label: "Create a new one", hint: "Answer a few yes/no questions." },
   ];
-  if (saved === undefined) prompt.say(`\nYou have no personal methodology yet. "weldon setup" can create one.`);
+  if (saved === undefined)
+    prompt.say(`\nYou have no personal methodology yet. "weldon setup" can create one.`);
   const source = await prompt.choose("Which methodology should this project use?", options);
   if (source === "personal") return { methodology: parseMethodology(saved!, personal), copied: saved };
   return { methodology: source === "new" ? await buildMethodology(prompt) : DEFAULT_METHODOLOGY };
@@ -104,7 +151,9 @@ async function completeMethodology(prompt: Prompter, project: ProjectSetup): Pro
   const delivery = methodology.delivery ? {} : await askDelivery(prompt, project);
   // An untouched copy keeps the comments of the personal file.
   const untouched = checks === methodology.checks && methodology.delivery;
-  return copied !== undefined && untouched ? copied : serializeMethodology({ ...methodology, ...delivery, checks });
+  return copied !== undefined && untouched
+    ? copied
+    : serializeMethodology({ ...methodology, ...delivery, checks });
 }
 
 async function offerGitignore(prompt: Prompter, project: ProjectSetup): Promise<void> {
@@ -125,6 +174,9 @@ export async function runInit(prompt: Prompter, project: ProjectSetup): Promise<
   project.writeMethodology(await completeMethodology(prompt, project));
   prompt.say(`\nWrote ${target}. Edit it at any time.`);
   await offerGitignore(prompt, project);
-  if (!project.hasCommit()) prompt.say('\nWeldon needs a Git repository with a commit: git init && git commit --allow-empty -m "Initial commit"');
+  if (!project.hasCommit())
+    prompt.say(
+      '\nWeldon needs a Git repository with a commit: git init && git commit --allow-empty -m "Initial commit"',
+    );
   prompt.say('\nDone. Run "weldon" and describe what you need.');
 }

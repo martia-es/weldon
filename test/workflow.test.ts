@@ -3,12 +3,22 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/domain/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import type { Status, Task } from "../src/domain/task/task.ts";
-import { approve, cancelTask, reopenTask, setBlocked, transition, type TransitionContext } from "../src/domain/workflow/transitions.ts";
+import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/domain/workflow/methodology.ts";
+import {
+  approve,
+  cancelTask,
+  reopenTask,
+  setBlocked,
+  type TransitionContext,
+  transition,
+} from "../src/domain/workflow/transitions.ts";
 
-const context: TransitionContext = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
+const context: TransitionContext = {
+  methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } },
+  revision: "abc",
+};
 
 const newRegistry = () => new FileTaskRegistry(mkdtempSync(join(tmpdir(), "weldon-")));
 
@@ -29,7 +39,8 @@ function move(task: Task, to: Status, ctx = context): Task {
   return result.task;
 }
 
-const ready = () => approve(define(move(newRegistry().create("Recovery"), "definition")), "definition", "human", context);
+const ready = () =>
+  approve(define(move(newRegistry().create("Recovery"), "definition")), "definition", "human", context);
 
 test("an undefined task stays in definition and lists every missing condition", () => {
   const task = move(newRegistry().create("Recovery"), "definition");

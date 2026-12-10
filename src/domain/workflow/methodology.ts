@@ -43,11 +43,34 @@ export interface Methodology {
 export const DEFAULT_METHODOLOGY: Methodology = {
   checks: {},
   gates: {
-    todo: ["problem", "expected_outcome", "scope", "acceptance_criteria", "files", "verification_plan", "approval:definition"],
+    todo: [
+      "problem",
+      "expected_outcome",
+      "scope",
+      "acceptance_criteria",
+      "files",
+      "verification_plan",
+      "approval:definition",
+    ],
     verify: ["commits"],
     done: ["criteria_checked", "checks_passed", "approval:result"],
   },
-  types: { investigation: { gates: { todo: ["problem", "expected_outcome", "scope", "acceptance_criteria", "verification_plan", "approval:definition"], verify: ["deliverable"], done: ["criteria_checked", "approval:result"] } } },
+  types: {
+    investigation: {
+      gates: {
+        todo: [
+          "problem",
+          "expected_outcome",
+          "scope",
+          "acceptance_criteria",
+          "verification_plan",
+          "approval:definition",
+        ],
+        verify: ["deliverable"],
+        done: ["criteria_checked", "approval:result"],
+      },
+    },
+  },
   guidance: "",
 };
 
@@ -62,6 +85,16 @@ function validateGates(gates: Gates, source: string): void {
   }
 }
 
+/** The optional settings must have one of the accepted values. */
+function validateSettings({ delivery, network, max_steps }: Partial<Methodology>, source: string): void {
+  if (delivery !== undefined && !DELIVERIES.includes(delivery))
+    throw new Error(`${source}: unknown delivery "${delivery}"`);
+  if (network !== undefined && !NETWORK_ACCESS.includes(network))
+    throw new Error(`${source}: unknown network "${network}"`);
+  if (max_steps !== undefined && !(Number.isInteger(max_steps) && max_steps > 0))
+    throw new Error(`${source}: "max_steps" must be a positive whole number`);
+}
+
 export function parseMethodology(text: string, source = "methodology.md"): Methodology {
   const document = splitFrontmatter(text);
   if (!document) throw new Error(`${source}: missing frontmatter`);
@@ -69,10 +102,9 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   if (!data.gates) throw new Error(`${source}: missing "gates"`);
   validateGates(data.gates, source);
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
+  validateSettings(data, source);
+
   const { delivery, setup, network, max_steps } = data;
-  if (delivery !== undefined && !DELIVERIES.includes(delivery)) throw new Error(`${source}: unknown delivery "${delivery}"`);
-  if (network !== undefined && !NETWORK_ACCESS.includes(network)) throw new Error(`${source}: unknown network "${network}"`);
-  if (max_steps !== undefined && !(Number.isInteger(max_steps) && max_steps > 0)) throw new Error(`${source}: "max_steps" must be a positive whole number`);
   return {
     checks: data.checks ?? {},
     gates: data.gates,
@@ -85,7 +117,16 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   };
 }
 
-export function serializeMethodology({ checks, gates, types, guidance, delivery, setup, network, max_steps }: Methodology): string {
+export function serializeMethodology({
+  checks,
+  gates,
+  types,
+  guidance,
+  delivery,
+  setup,
+  network,
+  max_steps,
+}: Methodology): string {
   return `---\n${stringify({ delivery, setup, network, max_steps, checks, gates, types })}---\n${guidance}\n`;
 }
 
@@ -93,6 +134,9 @@ export function serializeMethodology({ checks, gates, types, guidance, delivery,
  * The setup is written by the user and installs dependencies, so it has network unless turned off. Once the task has
  * commits it would run code the model wrote, and then it needs the same permission as any other command.
  */
-export function allowsNetwork({ network = "setup" }: Pick<Methodology, "network">, untouchedSetup = false): boolean {
+export function allowsNetwork(
+  { network = "setup" }: Pick<Methodology, "network">,
+  untouchedSetup = false,
+): boolean {
   return network === "all" || (network === "setup" && untouchedSetup);
 }

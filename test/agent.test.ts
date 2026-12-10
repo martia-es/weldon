@@ -5,29 +5,42 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { runTurn } from "../src/application/agent/loop.ts";
-import { Session } from "../src/application/agent/session.ts";
-import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import { localMachine } from "../src/adapters/out/local.ts";
 import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { runTurn } from "../src/application/agent/loop.ts";
+import { Session } from "../src/application/agent/session.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
+  const workspace: Workspace = {
+    ...localMachine(),
+    root,
+    registry: new FileTaskRegistry(root),
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s1",
+    preexistingChanges: new Set(),
+  };
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
   const session = new Session();
   const run = (signal = new AbortController().signal) =>
-    runTurn("I need password recovery", { provider: piProvider(models, faux.getModel()), workspace, session, signal });
+    runTurn("I need password recovery", {
+      provider: piProvider(models, faux.getModel()),
+      workspace,
+      session,
+      signal,
+    });
   const results = () => session.messages.filter((m) => m.role === "toolResult");
   return { root, workspace, faux, session, run, results };
 }
 
-const calls = (...list: ReturnType<typeof fauxToolCall>[]) => fauxAssistantMessage(list, { stopReason: "toolUse" });
+const calls = (...list: ReturnType<typeof fauxToolCall>[]) =>
+  fauxAssistantMessage(list, { stopReason: "toolUse" });
 
 test("a need is captured, defined and kept out of todo without approval", async () => {
   const { workspace, faux, run, results } = setup();
@@ -43,17 +56,26 @@ test("a need is captured, defined and kept out of todo without approval", async 
   assert.equal(task.meta.status, "definition");
   assert.deepEqual(task.meta.sessions, ["s1"]);
   assert.match(task.body, /## Problem\nUsers lose access\./);
-  assert.deepEqual(results().map((r) => r.isError), [false, false, false, true]);
+  assert.deepEqual(
+    results().map((r) => r.isError),
+    [false, false, false, true],
+  );
 });
 
 test("tools outside the allowed list are rejected", async () => {
   const { faux, run, results } = setup();
   faux.setResponses([
-    calls(fauxToolCall("update_task", { section: "Problem", content: "x" }), fauxToolCall("bash", { command: "ls" })),
+    calls(
+      fauxToolCall("update_task", { section: "Problem", content: "x" }),
+      fauxToolCall("bash", { command: "ls" }),
+    ),
     fauxAssistantMessage("ok"),
   ]);
   await run();
-  assert.deepEqual(results().map((r) => r.isError), [true, true]);
+  assert.deepEqual(
+    results().map((r) => r.isError),
+    [true, true],
+  );
 });
 
 test("the agent blocks a task to do another first, and cancels only if the user confirms", async () => {
@@ -74,7 +96,9 @@ test("the agent blocks a task to do another first, and cancels only if the user 
 test("truncated tool calls are not executed", async () => {
   const { workspace, faux, run, results } = setup();
   faux.setResponses([
-    fauxAssistantMessage([fauxToolCall("create_task", { title: "Rec", type: "feature" })], { stopReason: "length" }),
+    fauxAssistantMessage([fauxToolCall("create_task", { title: "Rec", type: "feature" })], {
+      stopReason: "length",
+    }),
     fauxAssistantMessage("ok"),
   ]);
   await run();
@@ -86,9 +110,18 @@ test("update_task cannot forge history and reads stay inside the project", async
   const { root, workspace } = setup();
   await runTool(workspace, "create_task", { title: "Recovery", type: "feature" });
   await runTool(workspace, "request_transition", { to: "definition" });
-  await assert.rejects(runTool(workspace, "update_task", { section: "History", content: "x" }), /cannot be changed/);
-  await assert.rejects(runTool(workspace, "update_task", { section: "Scope", content: "a\n## History\nb" }), /headings/);
-  await assert.rejects(runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- Links expire." }), /- \[ \]/);
+  await assert.rejects(
+    runTool(workspace, "update_task", { section: "History", content: "x" }),
+    /cannot be changed/,
+  );
+  await assert.rejects(
+    runTool(workspace, "update_task", { section: "Scope", content: "a\n## History\nb" }),
+    /headings/,
+  );
+  await assert.rejects(
+    runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- Links expire." }),
+    /- \[ \]/,
+  );
   await runTool(workspace, "update_task", { section: "Acceptance criteria", content: "- [ ] Links expire." });
   symlinkSync("/etc/hosts", join(root, "link"));
   await assert.rejects(runTool(workspace, "read_file", { path: "link" }), /outside/);

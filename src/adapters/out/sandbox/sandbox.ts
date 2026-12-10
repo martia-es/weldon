@@ -1,4 +1,4 @@
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -10,17 +10,34 @@ const resolveSymlinks = (path: string) => (existsSync(path) ? realpathSync(path)
 
 function gitDirs(root: string): string[] {
   try {
-    const out = execFileSync("git", ["rev-parse", "--git-dir", "--git-common-dir"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
-    return out.toString().trim().split("\n").map((dir) => resolveSymlinks(resolve(root, dir)));
+    const out = execFileSync("git", ["rev-parse", "--git-dir", "--git-common-dir"], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return out
+      .toString()
+      .trim()
+      .split("\n")
+      .map((dir) => resolveSymlinks(resolve(root, dir)));
   } catch {
     return [];
   }
 }
 
 /** Writes are limited to the project and temporary or cache folders. Weldon state, and Git unless committing, stay read-only. Network stays on this machine unless allowed. */
-export function sandboxProfile(root: string, { allowGit = false, allowNetwork = false, readOnly = false, home = homedir() } = {}): string {
+export function sandboxProfile(
+  root: string,
+  { allowGit = false, allowNetwork = false, readOnly = false, home = homedir() } = {},
+): string {
   const base = resolveSymlinks(root);
-  const writable = [base, resolveSymlinks(tmpdir()), "/private/tmp", "/dev", join(resolveSymlinks(home), ".npm"), join(resolveSymlinks(home), ".cache")];
+  const writable = [
+    base,
+    resolveSymlinks(tmpdir()),
+    "/private/tmp",
+    "/dev",
+    join(resolveSymlinks(home), ".npm"),
+    join(resolveSymlinks(home), ".cache"),
+  ];
   const readOnlyPaths = [join(base, ".weldon"), join(resolveSymlinks(home), ".weldon")];
   const git = [join(base, ".git"), ...gitDirs(base)];
   // Denied explicitly, because the project may sit inside a writable folder.
@@ -29,10 +46,17 @@ export function sandboxProfile(root: string, { allowGit = false, allowNetwork = 
   else readOnlyPaths.push(...git);
   // Renaming the project or a parent folder would move protected paths out of reach of the rules.
   const unrenamablePaths = [base];
-  while (dirname(unrenamablePaths.at(-1)!) !== unrenamablePaths.at(-1)) unrenamablePaths.push(dirname(unrenamablePaths.at(-1)!));
+  while (dirname(unrenamablePaths.at(-1)!) !== unrenamablePaths.at(-1))
+    unrenamablePaths.push(dirname(unrenamablePaths.at(-1)!));
   const rule = (kind: string, path: string) => `(${kind} ${JSON.stringify(path)})`;
   // What a command prints reaches the model, so credentials are not readable. Commits may need keys to sign.
-  const credentials = [".aws", ".config/gh", ".netrc", ".git-credentials", ...(allowGit ? [] : [".ssh", ".gnupg"])];
+  const credentials = [
+    ".aws",
+    ".config/gh",
+    ".netrc",
+    ".git-credentials",
+    ...(allowGit ? [] : [".ssh", ".gnupg"]),
+  ];
   const secrets = credentials.map((p) => rule("subpath", join(resolveSymlinks(home), p))).join(" ");
   const envFiles = String.raw`(regex #"/\.env(\.[^/]*)?$")`;
   // Tests need localhost servers, and some tools talk over sockets of their own. Other sockets, such as Docker's, stay closed.
@@ -64,22 +88,40 @@ export function sandboxProfile(root: string, { allowGit = false, allowNetwork = 
 }
 
 /** Wraps a command so that it runs under the sandbox profile. */
-export function sandboxCommand(root: string, argv: string[], options?: Parameters<typeof sandboxProfile>[1]): string[] {
+export function sandboxCommand(
+  root: string,
+  argv: string[],
+  options?: Parameters<typeof sandboxProfile>[1],
+): string[] {
   return ["/usr/bin/sandbox-exec", "-p", sandboxProfile(root, options), ...argv];
 }
 
 /** Credentials are not passed to commands the model writes. */
 export function commandEnv(env = process.env): NodeJS.ProcessEnv {
   // NODE_TEST_CONTEXT would make a nested `node --test` exit 0 even when tests fail.
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^NODE_TEST_CONTEXT$/i.test(name)));
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^NODE_TEST_CONTEXT$/i.test(name),
+    ),
+  );
 }
 
 const OUTPUT_LIMIT = 30_000;
 
-export function run(argv: string[], cwd: string, signal?: AbortSignal, timeoutMs = 120_000): Promise<RunResult> {
+export function run(
+  argv: string[],
+  cwd: string,
+  signal?: AbortSignal,
+  timeoutMs = 120_000,
+): Promise<RunResult> {
   return new Promise((done, fail) => {
     // Own process group, so background children are killed with the command.
-    const child = spawn(argv[0]!, argv.slice(1), { cwd, env: commandEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(argv[0]!, argv.slice(1), {
+      cwd,
+      env: commandEnv(),
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let output = "";
     let stopped = "";
     let truncated = false;

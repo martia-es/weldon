@@ -4,17 +4,18 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { createIsolation } from "../src/adapters/out/git/worktree.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
+import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
-import { createIsolation } from "../src/adapters/out/git/worktree.ts";
+import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup() {
   const root = join(mkdtempSync(join(tmpdir(), "weldon-")), "app");
   mkdirSync(root);
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
   git(root, "init", "-q", "-b", "main");
   git(root, "config", "user.name", "t");
   git(root, "config", "user.email", "t@t");
@@ -24,7 +25,14 @@ function setup() {
   // Uncommitted work in the project must not matter to the task.
   writeFileSync(join(root, "wip.txt"), "mine");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", preexistingChanges: new Set(["wip.txt"]) };
+  const workspace: Workspace = {
+    ...localMachine(),
+    root,
+    registry,
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s",
+    preexistingChanges: new Set(["wip.txt"]),
+  };
   const task = registry.create("Añadir versión");
   workspace.activeTaskId = task.meta.id;
   return { root, git, registry, workspace, id: task.meta.id };
@@ -74,7 +82,10 @@ test("cancelling removes a clean worktree and keeps the branch", async () => {
   const { root, git, workspace, id } = setup();
   await createIsolation(workspace, root, "local").createWorktree(id);
   const folder = workspace.root;
-  await runTool({ ...workspace, confirm: async () => true, root: folder }, "cancel_task", { id, reason: "x" });
+  await runTool({ ...workspace, confirm: async () => true, root: folder }, "cancel_task", {
+    id,
+    reason: "x",
+  });
   assert.ok(!existsSync(folder));
   assert.match(git(root, "branch"), /weldon\/T-0001/);
 });
@@ -94,7 +105,9 @@ test("the agent commits in the worktree under the sandbox, not in the project", 
 test("the setup may use the network until the task has commits, and the model's commands may not", async () => {
   const { root, registry, workspace, id } = setup();
   const asked: [string, boolean | undefined][] = [];
-  workspace.runner = { run: async ({ action, allowNetwork }) => (asked.push([action, allowNetwork]), { code: 0, output: "" }) };
+  workspace.runner = {
+    run: async ({ action, allowNetwork }) => (asked.push([action, allowNetwork]), { code: 0, output: "" }),
+  };
   workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "npm ci" };
   const trees = createIsolation(workspace, root, "local");
   await trees.createWorktree(id);
@@ -106,7 +119,11 @@ test("the setup may use the network until the task has commits, and the model's 
   task.meta.status = "in_progress";
   registry.save(task);
   await runTool(workspace, "bash", { command: "true", allowNetwork: true });
-  assert.deepEqual(asked, [["setup", true], ["setup", false], ["command", false]]);
+  assert.deepEqual(asked, [
+    ["setup", true],
+    ["setup", false],
+    ["command", false],
+  ]);
 });
 
 test("what the setup left behind is still not the task's work after a restart", async () => {

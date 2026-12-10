@@ -6,27 +6,27 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createIsolation } from "../../out/git/worktree.ts";
-import { localMachine } from "../../out/local.ts";
-import { loadMethodology } from "../../out/storage/methodology-file.ts";
-import { listSessions, sessionFile } from "../../out/storage/session-files.ts";
-import { projectSetup } from "../../out/storage/project-setup.ts";
-import { userSettings } from "../../out/storage/user-settings.ts";
-import { FileTaskRegistry } from "../../out/storage/task-files.ts";
-import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
-import type { ActiveModel } from "../../../ports/model.ts";
-import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
-import { observedRegistry } from "../../../application/telemetry.ts";
 import { Session } from "../../../application/agent/session.ts";
-import { currentCommit, type Workspace } from "../../../application/workspace.ts";
 import type { FlowDependencies } from "../../../application/flow.ts";
 import { runInit } from "../../../application/init.ts";
-import { runSetup } from "../../../application/setup.ts";
-import { runChecks } from "../../../application/verify.ts";
 import { preexistingChangesOnResume } from "../../../application/preexisting-changes.ts";
+import { runSetup } from "../../../application/setup.ts";
+import { observedRegistry } from "../../../application/telemetry.ts";
+import { runChecks } from "../../../application/verify.ts";
+import { currentCommit, type Workspace } from "../../../application/workspace.ts";
+import type { ActiveModel } from "../../../ports/model.ts";
+import { createIsolation } from "../../out/git/worktree.ts";
+import { localMachine } from "../../out/local.ts";
+import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
+import { loadMethodology } from "../../out/storage/methodology-file.ts";
+import { projectSetup } from "../../out/storage/project-setup.ts";
+import { listSessions, sessionFile } from "../../out/storage/session-files.ts";
+import { FileTaskRegistry } from "../../out/storage/task-files.ts";
+import { userSettings } from "../../out/storage/user-settings.ts";
+import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
 import { chooseSession } from "./commands/resume.ts";
-import { runAndShowTurn, continueWhileStepLimited } from "./turn.ts";
 import { repl } from "./repl.ts";
+import { continueWhileStepLimited, runAndShowTurn } from "./turn.ts";
 import { logo, welcome } from "./ui/banner.ts";
 import { terminalPrompter } from "./ui/prompt.ts";
 import { activityLine, history } from "./ui/render.ts";
@@ -42,11 +42,14 @@ const USAGE = `Usage:
   weldon --version, -v  print the version and exit`;
 
 function printVersion(): void {
-  const pkg = JSON.parse(readFileSync(join(fileURLToPath(new URL("../../../..", import.meta.url)), "package.json"), "utf8"));
+  const pkg = JSON.parse(
+    readFileSync(join(fileURLToPath(new URL("../../../..", import.meta.url)), "package.json"), "utf8"),
+  );
   console.log(pkg.version);
 }
 
-const isFirstRun = () => process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"));
+const isFirstRun = () =>
+  process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"));
 
 /** Runs `weldon <subcommand>` and returns the exit code. */
 async function runSubcommand(subcommand: string): Promise<number> {
@@ -62,7 +65,12 @@ async function runSubcommand(subcommand: string): Promise<number> {
 }
 
 /** The project and the session being worked on, new or resumed. */
-function openWorkspace(sessionId: string, session: Session, resumed: boolean, confirm: Workspace["confirm"] & {}): Workspace {
+function openWorkspace(
+  sessionId: string,
+  session: Session,
+  resumed: boolean,
+  confirm: Workspace["confirm"] & {},
+): Workspace {
   const machine = localMachine(confirm);
   const workspace: Workspace = {
     ...machine,
@@ -77,7 +85,9 @@ function openWorkspace(sessionId: string, session: Session, resumed: boolean, co
     // What this session left uncommitted is still its own work.
     workspace.preexistingChanges = preexistingChangesOnResume(workspace, session.uncommittedFiles);
     // Back to the unfinished task this session was working on.
-    workspace.activeTaskId = workspace.registry.list().findLast((task) => task.meta.sessions.includes(sessionId))?.meta.id;
+    workspace.activeTaskId = workspace.registry
+      .list()
+      .findLast((task) => task.meta.sessions.includes(sessionId))?.meta.id;
   }
   return workspace;
 }
@@ -86,15 +96,25 @@ function openWorkspace(sessionId: string, session: Session, resumed: boolean, co
 async function enableTelemetry(workspace: Workspace): Promise<void> {
   const settings = memtraceSettings();
   if (!settings) return;
-  workspace.telemetry = await memtraceTelemetry(settings, { sessionId: workspace.sessionId, taskId: () => workspace.activeTaskId });
+  workspace.telemetry = await memtraceTelemetry(settings, {
+    sessionId: workspace.sessionId,
+    taskId: () => workspace.activeTaskId,
+  });
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
 }
 
 /** Connects the decisions of the human with the agent, the checks and the worktrees. */
-function createFlow(workspace: Workspace, session: Session, model: ActiveModel, terminal: Terminal, log: string[]): FlowDependencies {
+function createFlow(
+  workspace: Workspace,
+  session: Session,
+  model: ActiveModel,
+  terminal: Terminal,
+  log: string[],
+): FlowDependencies {
   const delivery = workspace.methodology.delivery ?? "pr";
   // Without a commit there is nothing to branch from.
-  const isolation = delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
+  const isolation =
+    delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
 
   return {
     isolation,
@@ -106,7 +126,11 @@ function createFlow(workspace: Workspace, session: Session, model: ActiveModel, 
       const runOnce = (next: string) =>
         terminal.cancellable(async (signal) => {
           isolation?.switchToActiveTaskFolder();
-          const reachedStepLimit = await runAndShowTurn(next, { provider: model.provider, workspace, session, signal }, log);
+          const reachedStepLimit = await runAndShowTurn(
+            next,
+            { provider: model.provider, workspace, session, signal },
+            log,
+          );
           stopped = signal.aborted;
           return reachedStepLimit;
         });
@@ -130,7 +154,9 @@ function createFlow(workspace: Workspace, session: Session, model: ActiveModel, 
 async function startConversation(resumed: boolean, wantedSessionId: string | undefined): Promise<void> {
   const model = activeModel();
   const sessionsFolder = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
-  const sessionId = resumed ? await chooseSession(listSessions(sessionsFolder), wantedSessionId) : randomUUID().slice(0, 8);
+  const sessionId = resumed
+    ? await chooseSession(listSessions(sessionsFolder), wantedSessionId)
+    : randomUUID().slice(0, 8);
   const session = new Session(sessionFile(join(sessionsFolder, `${sessionId}.jsonl`)));
 
   // The terminal opens later; nothing is confirmed before that.

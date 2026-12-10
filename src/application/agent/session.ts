@@ -1,6 +1,6 @@
 // The conversation.
 import type { Message } from "../../ports/model.ts";
-import type { SessionEntry, SessionStore } from "../../ports/session-store.ts";
+import type { SessionStore } from "../../ports/session-store.ts";
 
 /** With a store, what it already holds is loaded, to continue it. */
 export class Session {
@@ -25,7 +25,11 @@ export class Session {
       }
       const { message } = entry;
       // Failed replies stay stored but are never sent back to the model.
-      if (message.role === "assistant" && (message.stopReason === "error" || message.stopReason === "aborted")) continue;
+      if (
+        message.role === "assistant" &&
+        (message.stopReason === "error" || message.stopReason === "aborted")
+      )
+        continue;
       this.messages.push(message);
     }
   }
@@ -66,9 +70,13 @@ export class Session {
     if (!this.compaction) return this.messages;
     const { summary, from } = this.compaction;
     // Thinking is tied to the history it was produced with, which is no longer sent.
-    const recent = this.messages.slice(from).map((message) =>
-      message.role === "assistant" ? { ...message, content: message.content.filter((block) => block.type !== "thinking") } : message,
-    );
+    const recent = this.messages
+      .slice(from)
+      .map((message) =>
+        message.role === "assistant"
+          ? { ...message, content: message.content.filter((block) => block.type !== "thinking") }
+          : message,
+      );
     return [harnessMessage(`Summary of the earlier conversation:\n${summary}`), ...recent];
   }
 }

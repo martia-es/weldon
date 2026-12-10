@@ -16,7 +16,12 @@ test("asks the provider to retry passing failures", async () => {
     },
   };
   const provider = piProvider(models as never, {} as never);
-  for await (const _ of provider.stream({ system: "", messages: [], tools: [], signal: new AbortController().signal }));
+  for await (const _ of provider.stream({
+    system: "",
+    messages: [],
+    tools: [],
+    signal: new AbortController().signal,
+  }));
   assert.equal(retries, 3);
 });
 
@@ -25,7 +30,10 @@ test("a line cut halfway does not lose the session, nor what is written after it
   new Session(sessionFile(path)).addMessage({ role: "user", content: "first", timestamp: 1 });
   appendFileSync(path, '{"type":"mess');
   new Session(sessionFile(path)).addMessage({ role: "user", content: "second", timestamp: 2 });
-  assert.deepEqual(new Session(sessionFile(path)).messages.map((m) => m.content), ["first", "second"]);
+  assert.deepEqual(
+    new Session(sessionFile(path)).messages.map((m) => m.content),
+    ["first", "second"],
+  );
 });
 
 test("says when the output of a command was truncated", async () => {

@@ -16,7 +16,10 @@ function succeeds(cwd: string, ...args: string[]): boolean {
 }
 
 export function projectSetup(root: string, home = homedir()): ProjectSetup {
-  const paths = { project: join(root, ".weldon", "methodology.md"), personal: join(home, ".weldon", "methodology.md") };
+  const paths = {
+    project: join(root, ".weldon", "methodology.md"),
+    personal: join(home, ".weldon", "methodology.md"),
+  };
   return {
     root,
     isHome: resolve(root) === resolve(home),

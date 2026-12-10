@@ -6,7 +6,14 @@ export interface StepResult {
   failed?: boolean;
   /** Facts about the step, never content: they are always sent. */
   data?: Record<string, string | number | boolean>;
-  usage?: { provider: string; model: string; inputTokens: number; outputTokens: number; cost: number; stopReason: string };
+  usage?: {
+    provider: string;
+    model: string;
+    inputTokens: number;
+    outputTokens: number;
+    cost: number;
+    stopReason: string;
+  };
   /** Content, such as code or messages: sent only if the user allows it. */
   output?: unknown;
 }

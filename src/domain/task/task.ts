@@ -2,16 +2,45 @@ import { createHash } from "node:crypto";
 import { parse, stringify } from "yaml";
 import { splitFrontmatter } from "./frontmatter.ts";
 
-export const STATUSES = ["backlog", "definition", "todo", "in_progress", "verify", "done", "cancelled"] as const;
+export const STATUSES = [
+  "backlog",
+  "definition",
+  "todo",
+  "in_progress",
+  "verify",
+  "done",
+  "cancelled",
+] as const;
 export type Status = (typeof STATUSES)[number];
 export const TASK_TYPES = ["feature", "fix", "maintenance", "investigation"] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
 /** Sections that can still be written once the definition is approved. */
 export const NOTE_SECTIONS = ["Decisions", "Deliverable"];
-export const EDITABLE_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Rationale", ...NOTE_SECTIONS];
+export const EDITABLE_SECTIONS = [
+  "Problem",
+  "Expected outcome",
+  "Scope",
+  "Out of scope",
+  "Acceptance criteria",
+  "Files",
+  "Verification plan",
+  "Rationale",
+  ...NOTE_SECTIONS,
+];
 /** Sections of a new task. */
-export const TEMPLATE_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Files", "Verification plan", "Open questions", "Decisions", "History"];
+export const TEMPLATE_SECTIONS = [
+  "Problem",
+  "Expected outcome",
+  "Scope",
+  "Out of scope",
+  "Acceptance criteria",
+  "Files",
+  "Verification plan",
+  "Open questions",
+  "Decisions",
+  "History",
+];
 
 export interface Approval {
   kind: "definition" | "result";
@@ -121,7 +150,13 @@ export function recordAnswer(body: string, question: string, answer: string): st
 export function allowedFiles(body: string): string[] {
   return (parseSections(body).get("Files") ?? "")
     .split("\n")
-    .map((line) => line.replace(/^\s*- /, "").replace(/`/g, "").trim().replace(/^\.\//, ""))
+    .map((line) =>
+      line
+        .replace(/^\s*- /, "")
+        .replace(/`/g, "")
+        .trim()
+        .replace(/^\.\//, ""),
+    )
     .filter(Boolean);
 }
 
@@ -136,7 +171,10 @@ export function writeScope(task: Task): string[] | undefined {
 }
 
 export function isFileAllowed(allowed: string[] | undefined, path: string): boolean {
-  return allowed === undefined || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
+  return (
+    allowed === undefined ||
+    allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry))
+  );
 }
 
 /** Decisions the agent took on its own, to show them to the human before approval. */
@@ -153,7 +191,14 @@ export function criteria(body: string): { text: string; checked: boolean }[] {
   }));
 }
 
-const HASHED_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope", "Acceptance criteria", "Verification plan"];
+const HASHED_SECTIONS = [
+  "Problem",
+  "Expected outcome",
+  "Scope",
+  "Out of scope",
+  "Acceptance criteria",
+  "Verification plan",
+];
 
 /** Changes when the agreed definition changes. Ticking a criterion does not count. */
 export function definitionHash(task: Task): string {
@@ -172,7 +217,9 @@ export function replaceSection(body: string, name: string, content: string): str
   const block = `## ${name}\n${content.trim()}\n\n`;
   const pattern = new RegExp(`^## ${name}[ \\t]*\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, "m");
   if (pattern.test(body)) return body.replace(pattern, () => block);
-  return body.includes("## History") ? body.replace("## History", () => `${block}## History`) : `${body}\n${block}`;
+  return body.includes("## History")
+    ? body.replace("## History", () => `${block}## History`)
+    : `${body}\n${block}`;
 }
 
 export function addHistory(body: string, entry: string): string {
@@ -187,6 +234,7 @@ export function addHistory(body: string, entry: string): string {
 }
 
 export function outOfScopeMessage(files: string[], allowed: string[]): string {
-  if (allowed.length === 0) return `Cannot change ${files.join(", ")}: this task lists no files. To change any, return the task to definition and list them in Files.`;
+  if (allowed.length === 0)
+    return `Cannot change ${files.join(", ")}: this task lists no files. To change any, return the task to definition and list them in Files.`;
   return `Not in the approved files: ${files.join(", ")}. Approved: ${allowed.join(", ")}. To change them, return the task to definition.`;
 }

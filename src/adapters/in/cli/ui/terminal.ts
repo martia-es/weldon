@@ -1,15 +1,15 @@
 // Owns the keyboard: the line reader, the menus and Ctrl+C.
 import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
+import type { Task } from "../../../../domain/task/task.ts";
+import type { Methodology } from "../../../../domain/workflow/methodology.ts";
 import type { FlowUI } from "../../../../ports/flow-ui.ts";
+import { type BoardChoice, boardView } from "./ink/board.ts";
+import { type InputOptions, inputView } from "./ink/input.ts";
+import { mount } from "./ink/mount.ts";
 import type { Option } from "./prompt.ts";
 import { pauseActivity, userLine, wrap } from "./render.ts";
 import { colorDiff } from "./views.ts";
-import { mount } from "./ink/mount.ts";
-import { inputView, type InputOptions } from "./ink/input.ts";
-import { boardView, type BoardChoice } from "./ink/board.ts";
-import type { Task } from "../../../../domain/task/task.ts";
-import type { Methodology } from "../../../../domain/workflow/methodology.ts";
 
 export interface Menus extends FlowUI {
   /** Like `choose`, filtering as the user types. */
@@ -75,14 +75,21 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
       }
       return text;
     },
-    board: interactive ? (tasks, methodology) => menu<BoardChoice>(() => mount(boardView(tasks, methodology))) : undefined,
+    board: interactive
+      ? (tasks, methodology) => menu<BoardChoice>(() => mount(boardView(tasks, methodology)))
+      : undefined,
     diff: (text) => console.log(colorDiff(text)),
     print: (text) => console.log(text),
     wrap: (text) => wrap(text),
     // Without a terminal there is nobody to choose.
     choose: async <T>(message: string, options: Option<T>[]) =>
       process.stdin.isTTY
-        ? menu<T>(() => clack.select<T>({ message, options: options as Parameters<typeof clack.select<T>>[0]["options"] }))
+        ? menu<T>(() =>
+            clack.select<T>({
+              message,
+              options: options as Parameters<typeof clack.select<T>>[0]["options"],
+            }),
+          )
         : undefined,
     input: (message) => menu<string>(() => clack.text({ message })),
     search: (message, options) => menu<string>(() => clack.autocomplete<string>({ message, options })),
@@ -95,7 +102,8 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
       }
     },
     async cancellable(work) {
-      const controller = (running = new AbortController());
+      const controller = new AbortController();
+      running = controller;
       const onKey = (_: string, key?: { name?: string }) => key?.name === "escape" && controller.abort();
       process.stdin.on("keypress", onKey);
       try {

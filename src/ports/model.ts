@@ -8,7 +8,12 @@ export type ModelEvent = { type: "text"; delta: string } | { type: "done"; messa
 export interface ModelProvider {
   /** In tokens. Without it the conversation is never summarized. */
   contextWindow?: number;
-  stream(request: { system: string; messages: Message[]; tools: Tool[]; signal: AbortSignal }): AsyncIterable<ModelEvent>;
+  stream(request: {
+    system: string;
+    messages: Message[];
+    tools: Tool[];
+    signal: AbortSignal;
+  }): AsyncIterable<ModelEvent>;
 }
 
 /** The model in use, which the user can change during a conversation. */
