@@ -4,7 +4,7 @@ import { Box, type Key, Text, useInput, useWindowSize } from "ink";
 import { createElement as h, useState } from "react";
 import type { Task } from "../../../../../domain/task/task.ts";
 import type { Methodology } from "../../../../../domain/workflow/methodology.ts";
-import { type Column, columns, taskText } from "../views.ts";
+import { type Column, columns, taskText } from "../render-views.ts";
 import type { ViewProps } from "./mount.ts";
 
 export type BoardChoice = { id: string; action: "approve" | "work" } | undefined;

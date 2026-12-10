@@ -2,7 +2,7 @@
 
 Weldon is an agent harness for developing software products with a clear method, traceability, and evidence of quality.
 
-It guides the human owner from an initial need to a verified change. The methodology is configurable; the system maintains work state and checks the conditions required to move forward.
+It guides the human owner from an initial need to a verified change. The methodology configures checks and conditions within a fixed workflow; the system maintains work state and checks the conditions required to move forward.
 
 ## Project status
 
@@ -160,6 +160,8 @@ Messages, code, tool arguments, outputs and error texts are sent only with `capt
 
 A methodology file replaces the default one, so keep all the gates:
 
+States and allowed transitions are defined in code, not in the methodology file. The file can select known conditions for those states, including overrides by task type, and define check commands; it cannot add states, transitions, or new condition kinds. Unknown state and condition names are rejected. See [states and conditions](docs/harness.md#9-methodology-states-and-conditions).
+
 ```markdown
 ---
 checks:
@@ -199,17 +201,17 @@ Results are written to `evals/results/`, which is not versioned.
 | --- | --- |
 | `src/domain/task/` | Task format. |
 | `src/domain/workflow/` | Gates and state changes. |
-| `src/ports/` | Interfaces for tasks, sessions, model, files, Git, commands and the user. |
+| `src/application/` | Interfaces for tasks, sessions, model, files, Git, commands and the user. |
 | `src/application/` | Approval flow, commits, checks, and the setup and init wizards. |
-| `src/application/agent/loop.ts` | Agent loop and instructions. |
+| `src/application/agent/agent-loop.ts` | Agent loop and instructions. |
 | `src/application/agent/tools/` | Tools offered to the model, by task state. |
 | `src/adapters/out/storage/` | Tasks, sessions and methodology on disk. |
 | `src/adapters/out/model/` | Model access with pi-ai. |
 | `src/adapters/out/telemetry/` | Optional traces to MemTrace. |
 | `src/adapters/out/` | Git, sandbox and file access. |
 | `src/adapters/in/cli/main.ts` | Entry point: subcommands and wiring. |
-| `src/adapters/in/cli/repl.ts` | Line interface loop. |
-| `src/adapters/in/cli/guide.ts` | Help and next-step texts. |
+| `src/adapters/in/cli/conversation.ts` | Line interface loop. |
+| `src/adapters/in/cli/conversation-guide.ts` | Help and next-step texts. |
 | `src/adapters/in/cli/commands/` | The `/` commands and `--resume`. |
 | `src/adapters/in/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |

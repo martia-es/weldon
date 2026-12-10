@@ -11,12 +11,11 @@ The agreement is to build an independent harness. Libraries may be reused for mo
 | Folder | Holds | May depend on |
 | --- | --- | --- |
 | `src/domain/` | Tasks, methodology and gates. | Nothing outside it. |
-| `src/ports/` | Every interface the application needs from outside. | `domain` |
-| `src/application/` | Use cases: approval flow, commits, checks, setup and init. `agent/` holds the conversation, loop and tools. | `domain`, `ports` |
+| `src/application/` | Use cases and their interfaces, grouped by responsibility. | `domain` |
 | `src/adapters/in/` | What drives Weldon: the terminal (REPL, commands, UI). `src/main.ts` builds the adapters and wires them. | Everything |
-| `src/adapters/out/` | Implementations of the ports: disk, Git, sandbox, model. | `domain`, `ports`, `application` |
+| `src/adapters/out/` | Implementations of application interfaces: disk, Git, sandbox and model. | `domain`, `application` |
 
-Follow SOLID as far as practical. A new need from outside is first a port in `src/ports/`, then an adapter. `test/architecture.test.ts` fails when a dependency points outwards.
+Follow SOLID as far as practical. A new need from outside is first a port in `src/application/`, then an adapter. `test/architecture.test.ts` fails when a dependency points outwards.
 
 ## Proposed responsibilities
 

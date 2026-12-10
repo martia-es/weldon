@@ -1,6 +1,6 @@
 // Reads a prompt from stdin and prints {"text", "cost"}. Used by optimize.py, so one provider configuration serves both.
 import { readFileSync } from "node:fs";
-import { loadProvider } from "../../src/adapters/out/model/pi-ai.ts";
+import { loadProvider } from "../../src/adapters/out/models/pi-ai.ts";
 
 const { provider } = loadProvider();
 const content = readFileSync(0, "utf8");

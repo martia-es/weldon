@@ -1,4 +1,4 @@
-import { INSTRUCTIONS } from "../src/application/agent/prompt.ts";
+import { INSTRUCTIONS } from "../src/application/agent/system-prompt.ts";
 import { CASES } from "./dataset/cases.ts";
 
 // Read by optimize.py.

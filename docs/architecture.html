@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weldon: Agent = Model + Harness</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #fcfcfb;
+      color: #1f2328;
+      font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .canvas {
+      width: 100%;
+      max-width: 1120px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.06);
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .title { font-size: 34px; font-weight: 700; fill: #1f2328; }
+    .subtitle { font-size: 18px; font-weight: 700; fill: #0d7a5f; letter-spacing: 1px; }
+    .box-title { font-size: 16px; font-weight: 700; }
+    .box-sub { font-size: 12.5px; fill: #444d56; }
+    .box-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: #6e7781; }
+    .llm-title { font-size: 26px; font-weight: 700; fill: #6f42c1; }
+    .footer { font-size: 20px; font-weight: 700; fill: #1f2328; }
+    .arrow-label { font-size: 14px; font-weight: 600; fill: #1f2328; }
+    .cloud-text { font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .blue { fill: #1b65b8; }
+    .orange { fill: #c44d1d; }
+    .purple { fill: #6f42c1; }
+    .green { fill: #0d7a5f; }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <svg viewBox="0 0 1100 720" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f2328" />
+        </marker>
+        <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7781" />
+        </marker>
+      </defs>
+
+      <!-- Top Title -->
+      <text x="550" y="48" text-anchor="middle" class="title">Weldon: Agent = Model + Harness</text>
+
+      <!-- Outer Harness Box -->
+      <rect x="135" y="72" width="845" height="575" rx="22" fill="#ffffff" stroke="#0d7a5f" stroke-width="3" />
+      <text x="557" y="102" text-anchor="middle" class="subtitle">WELDON HARNESS (src/main.ts)</text>
+
+      <!-- Left Input Cloud -->
+      <path d="M 35 200 C 15 190, 18 160, 40 158 C 48 138, 82 138, 92 155 C 115 155, 120 185, 102 198 C 112 218, 90 236, 68 228 C 48 238, 25 222, 35 200 Z"
+            fill="#f6f8fa" stroke="#1f2328" stroke-width="2" />
+      <text x="68" y="176" text-anchor="middle" class="cloud-text">Prompt,</text>
+      <text x="68" y="193" text-anchor="middle" class="cloud-text">/commands,</text>
+      <text x="68" y="210" text-anchor="middle" class="cloud-text">.weldon/</text>
+      <path d="M 110 185 Q 135 180 162 185" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+
+      <!-- Context Assembly (Blue Top Left) -->
+      <rect x="168" y="122" width="235" height="165" rx="14" fill="#f5f9ff" stroke="#1b65b8" stroke-width="2.5" />
+      <text x="285" y="150" text-anchor="middle" class="box-title blue">Context Assembly</text>
+      <text x="285" y="170" text-anchor="middle" class="box-sub">Curate what the model sees:</text>
+      <text x="285" y="188" text-anchor="middle" class="box-sub">methodology, active task,</text>
+      <text x="285" y="206" text-anchor="middle" class="box-sub">compacted session history.</text>
+      <text x="285" y="236" text-anchor="middle" class="box-file">application/agent/prompt.ts</text>
+      <text x="285" y="252" text-anchor="middle" class="box-file">application/agent/compact.ts</text>
+      <text x="285" y="268" text-anchor="middle" class="box-file">application/agent/session.ts</text>
+
+      <!-- Tool Access & Sandbox (Blue Bottom Left) -->
+      <rect x="168" y="325" width="235" height="175" rx="14" fill="#f5f9ff" stroke="#1b65b8" stroke-width="2.5" />
+      <text x="285" y="353" text-anchor="middle" class="box-title blue">Tool Access &amp; Sandbox</text>
+      <text x="285" y="373" text-anchor="middle" class="box-sub">Tools filtered by task state.</text>
+      <text x="285" y="391" text-anchor="middle" class="box-sub">Sandboxed shell: no creds,</text>
+      <text x="285" y="409" text-anchor="middle" class="box-sub">no external network.</text>
+      <text x="285" y="439" text-anchor="middle" class="box-file">application/agent/tools/</text>
+      <text x="285" y="455" text-anchor="middle" class="box-file">adapters/out/sandbox/</text>
+      <text x="285" y="471" text-anchor="middle" class="box-file">adapters/out/files/</text>
+
+      <!-- Dashed link between Context & Tools -->
+      <path d="M 285 325 L 285 292" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+
+      <!-- Center LLM Box (Purple) -->
+      <rect x="462" y="218" width="180" height="190" rx="16" fill="#faf6ff" stroke="#6f42c1" stroke-width="3" />
+      <text x="552" y="258" text-anchor="middle" class="llm-title">LLM</text>
+      <!-- Simple brain/bulb icon -->
+      <circle cx="552" cy="306" r="24" fill="none" stroke="#6f42c1" stroke-width="2.2" />
+      <path d="M 542 306 Q 552 290 562 306 Q 552 322 542 306" fill="none" stroke="#6f42c1" stroke-width="1.8" />
+      <line x1="552" y1="282" x2="552" y2="330" stroke="#6f42c1" stroke-width="1.5" />
+      <text x="552" y="358" text-anchor="middle" class="box-sub">Reasons &amp; proposes</text>
+      <text x="552" y="375" text-anchor="middle" class="box-sub">tool calls</text>
+      <text x="552" y="396" text-anchor="middle" class="box-file">adapters/out/model/pi-ai.ts</text>
+
+      <!-- Arrows Left -> LLM -->
+      <path d="M 403 205 Q 432 205 458 250" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+      <path d="M 403 395 Q 432 395 458 360" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+
+      <!-- Output Validation & Gates (Orange Top Right) -->
+      <rect x="702" y="122" width="245" height="165" rx="14" fill="#fff7f3" stroke="#c44d1d" stroke-width="2.5" />
+      <text x="824" y="150" text-anchor="middle" class="box-title orange">Output Validation &amp; Gates</text>
+      <text x="824" y="170" text-anchor="middle" class="box-sub">Guardrails before action:</text>
+      <text x="824" y="188" text-anchor="middle" class="box-sub">allowed files, state gates,</text>
+      <text x="824" y="206" text-anchor="middle" class="box-sub">rejects truncated tool calls.</text>
+      <text x="824" y="236" text-anchor="middle" class="box-file">domain/workflow/transitions.ts</text>
+      <text x="824" y="252" text-anchor="middle" class="box-file">application/agent/loop.ts</text>
+      <text x="824" y="268" text-anchor="middle" class="box-file">domain/task/task.ts</text>
+
+      <!-- Action Routing & Human Flow (Orange Bottom Right) -->
+      <rect x="702" y="325" width="245" height="175" rx="14" fill="#fff7f3" stroke="#c44d1d" stroke-width="2.5" />
+      <text x="824" y="353" text-anchor="middle" class="box-title orange">Action Routing &amp; Flow</text>
+      <text x="824" y="373" text-anchor="middle" class="box-sub">Human-in-the-loop decisions,</text>
+      <text x="824" y="391" text-anchor="middle" class="box-sub">isolated worktrees, checks,</text>
+      <text x="824" y="409" text-anchor="middle" class="box-sub">and Git/PR delivery.</text>
+      <text x="824" y="439" text-anchor="middle" class="box-file">application/workflow/flow.ts</text>
+      <text x="824" y="455" text-anchor="middle" class="box-file">application/workflow/verify.ts</text>
+      <text x="824" y="471" text-anchor="middle" class="box-file">application/git/ + out/git/</text>
+
+      <!-- Arrow LLM -> Output Validation -> Action Routing -->
+      <path d="M 642 260 Q 672 220 698 205" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+      <path d="M 824 287 L 824 320" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+
+      <!-- Right Output Arrows -->
+      <path d="M 947 375 L 995 362" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+      <text x="1003" y="366" class="arrow-label">Execute</text>
+
+      <path d="M 947 410 L 995 410" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+      <text x="1003" y="414" class="arrow-label">Review</text>
+
+      <path d="M 947 445 L 995 458" fill="none" stroke="#1f2328" stroke-width="2.2" marker-end="url(#arrow)" />
+      <text x="1003" y="462" class="arrow-label">Deliver</text>
+
+      <!-- Bottom Observability Bar -->
+      <rect x="168" y="535" width="779" height="86" rx="14" fill="#f6f8fa" stroke="#1f2328" stroke-width="2" />
+      <text x="557" y="563" text-anchor="middle" class="box-title">Observability</text>
+      <text x="557" y="583" text-anchor="middle" class="box-sub">Every turn, tool call, and task transition inspectable and auditable.</text>
+      <text x="557" y="604" text-anchor="middle" class="box-file">application/runtime/telemetry.ts · adapters/out/telemetry/memtrace.ts · adapters/out/storage/</text>
+
+      <!-- Dashed arrows from Observability up to stages -->
+      <path d="M 240 535 L 240 505" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+      <path d="M 340 535 L 340 505" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+      <path d="M 552 535 L 552 414" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+      <path d="M 775 535 L 775 505" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+      <path d="M 875 535 L 875 505" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrow-muted)" />
+
+      <!-- Footer Tagline -->
+      <text x="550" y="688" text-anchor="middle" class="footer">The model reasons. The harness governs everything else.</text>
+      <line x1="280" y1="696" x2="820" y2="696" stroke="#1f2328" stroke-width="2.5" stroke-linecap="round" />
+    </svg>
+  </div>
+</body>
+</html>

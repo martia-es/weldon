@@ -1,17 +1,17 @@
 // Owns the keyboard: the line reader, the menus and Ctrl+C.
 import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
+import type { TaskDecisionUI } from "../../../../application/user-interface/task-decision-ui.ts";
 import type { Task } from "../../../../domain/task/task.ts";
 import type { Methodology } from "../../../../domain/workflow/methodology.ts";
-import type { FlowUI } from "../../../../ports/flow-ui.ts";
 import { type BoardChoice, boardView } from "./ink/board.ts";
 import { type InputOptions, inputView } from "./ink/input.ts";
 import { mount } from "./ink/mount.ts";
-import type { Option } from "./prompt.ts";
-import { pauseActivity, userLine, wrap } from "./render.ts";
-import { colorDiff } from "./views.ts";
+import { pauseActivity, userLine, wrap } from "./render-conversation.ts";
+import { colorDiff } from "./render-views.ts";
+import type { Option } from "./setup-prompts.ts";
 
-export interface Menus extends FlowUI {
+export interface Menus extends TaskDecisionUI {
   /** Like `choose`, filtering as the user types. */
   search(question: string, options: Option<string>[]): Promise<string | undefined>;
   /** The navigable board. Absent without a terminal. */

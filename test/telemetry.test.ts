@@ -6,12 +6,12 @@ import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
+import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
-import { runTurn } from "../src/application/agent/loop.ts";
+import { runTurn } from "../src/application/agent/agent-loop.ts";
 import { Session } from "../src/application/agent/session.ts";
-import { observedRegistry } from "../src/application/runtime/telemetry.ts";
+import { observedRegistry } from "../src/application/telemetry/observe-application.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 

@@ -14,6 +14,8 @@ References consulted:
 
 ## Agreed workflow
 
+The implemented workflow has fixed states and allowed transitions. A `methodology.md` file can configure known conditions for existing states, with overrides by task type, and define check commands; it cannot add states, transitions, or condition kinds. Unknown state or condition names in gates are rejected. The proposed policies below describe product intent; see [the implementation overview](harness.md#9-methodology-states-and-conditions) for current behavior.
+
 **Backlog → Definition → To Do → In Progress → Verify → Done**
 
 | State | Meaning and condition for moving forward |
@@ -25,7 +27,7 @@ References consulted:
 | Verify | Acceptance criteria and the Definition of Done are checked. Failure returns it to In Progress; passing and human acceptance move it to Done. |
 | Done | A verified and accepted result. |
 
-Blocked can interrupt any active state. It records the previous state, the reason, and the condition for unblocking. Once resolved, work returns to the previous state; transition criteria still apply. Its technical representation as a state or a flag over the originating state remains open.
+Blocked is a flag over the current state, available after Backlog and before a task is closed. It records the reason and the condition for unblocking. A blocked task cannot transition; unblocking leaves it in the same state, and transition criteria still apply.
 
 ## Proposed Definition of Ready
 
@@ -66,7 +68,9 @@ The user asks whether the identity provider already supports password recovery. 
 
 It can meet the Definition of Ready without knowing the answer. Verification assesses the investigation deliverable and may finish without code. If implementation is needed, the result informs the definition of another task.
 
-## Open policies
+## Policies discussed in this document
+
+Some policies below have since been implemented; consult the implementation overview for their current behavior.
 
 - Canceling, archiving, or reopening tasks while preserving history.
 - Scope changes and returning to Definition during implementation.

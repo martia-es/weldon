@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { styleText } from "node:util";
-import { featuredCommands } from "../commands/slash.ts";
+import { featuredCommands } from "../commands/slash-commands.ts";
 
 const LOGO = ["██    ██    ██", " ██  ████  ██ ", "  ████  ████  "];
 const FROM = [86, 182, 255] as const;

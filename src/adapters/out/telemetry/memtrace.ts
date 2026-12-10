@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { InitOptions, StepType } from "@memtrace-ai/sdk";
 import { parse } from "yaml";
-import type { StepKind, Telemetry } from "../../../ports/telemetry.ts";
+import type { StepKind, Telemetry } from "../../../application/telemetry/telemetry.ts";
 
 export interface MemTraceSettings {
   endpoint: string;

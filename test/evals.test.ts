@@ -6,8 +6,8 @@ import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { CASES } from "../evals/dataset/cases.ts";
 import { check, createProject, judgeDoubt, runCase, score, testsCatch } from "../evals/lib/runner.ts";
-import { piProvider } from "../src/adapters/out/model/pi-ai.ts";
-import { hasSandbox } from "../src/adapters/out/sandbox/sandbox.ts";
+import { hasSandbox } from "../src/adapters/out/commands/sandbox.ts";
+import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
 
 test("the dataset covers the matrix without leaking versions between splits", () => {
   assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);

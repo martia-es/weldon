@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { replyRenderer, wrap } from "../src/adapters/in/cli/ui/render.ts";
+import { replyRenderer, wrap } from "../src/adapters/in/cli/ui/render-conversation.ts";
 
 test("wraps with a hanging indent", () => {
   assert.equal(wrap("- one two three four", 12), "  - one two\n    three\n    four");

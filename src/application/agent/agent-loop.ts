@@ -1,0 +1,149 @@
+// The agent loop: send the conversation to the model, run the tools it asks for, and repeat until it just answers.
+
+import { uncommittedSessionFiles } from "../git/preexisting-changes.ts";
+import type { AssistantMessage, Message, ModelProvider } from "../models/language-model.ts";
+import { observedProvider } from "../telemetry/observe-application.ts";
+import { activeTask, type Workspace } from "../workflow/workspace.ts";
+import { compactIfNeeded } from "./compact-session.ts";
+import type { Session } from "./session.ts";
+import { systemPrompt } from "./system-prompt.ts";
+import { allowedToolDefinitions, runTool } from "./tools/tool-registry.ts";
+
+const DEFAULT_MAX_STEPS = 20;
+
+export interface RunOptions {
+  provider: ModelProvider;
+  workspace: Workspace;
+  session: Session;
+  signal: AbortSignal;
+  onText?: (delta: string) => void;
+  onToolStart?: (name: string, args: Record<string, unknown>) => void;
+  onToolResult?: (name: string, output: string, isError: boolean) => void;
+  maxSteps?: number;
+  /** Replaces the base instructions, to evaluate other prompts. */
+  instructions?: string;
+}
+
+type ToolCallRequest = Extract<AssistantMessage["content"][number], { type: "toolCall" }>;
+
+/** Handles one message from the user. True when the step limit stopped the agent before it finished. */
+export async function runTurn(userMessage: string, options: RunOptions): Promise<boolean> {
+  const { telemetry } = options.workspace;
+  if (!telemetry) return runAgentLoop(userMessage, options);
+
+  const endTrace = telemetry.start("turn", "turn", userMessage);
+  const messagesBefore = options.session.messages.length;
+  try {
+    const provider = observedProvider(options.provider, telemetry);
+    const reachedStepLimit = await runAgentLoop(userMessage, { ...options, provider });
+    endTrace({ output: textShownToUser(options.session.messages.slice(messagesBefore)) });
+    return reachedStepLimit;
+  } catch (error) {
+    endTrace({ failed: true, output: String(error) });
+    throw error;
+  }
+}
+
+async function runAgentLoop(userMessage: string, options: RunOptions): Promise<boolean> {
+  const { workspace, session, signal } = options;
+  const maxSteps = options.maxSteps ?? workspace.methodology.max_steps ?? DEFAULT_MAX_STEPS;
+  workspace.turnNumber = (workspace.turnNumber ?? 0) + 1;
+  session.addMessage({ role: "user", content: userMessage, timestamp: Date.now() });
+
+  for (let step = 0; step < maxSteps && !signal.aborted; step++) {
+    const reply = await requestReply(options);
+    if (!reply) return false; // cancelled
+
+    const toolCalls = reply.content.filter((block) => block.type === "toolCall");
+    if (toolCalls.length === 0) return false; // final answer
+
+    for (const toolCall of toolCalls) await runToolCall(toolCall, reply, options);
+    // With worktrees the work is apart from the user's, so there is nothing to tell apart.
+    if (!workspace.worktrees) session.saveUncommittedFiles(uncommittedSessionFiles(workspace));
+  }
+
+  if (signal.aborted) return false;
+  options.onText?.("\n[Step limit reached]");
+  return true;
+}
+
+/** Asks the model for its next reply and saves it. Undefined when the user cancelled. */
+async function requestReply(options: RunOptions): Promise<AssistantMessage | undefined> {
+  const { provider, workspace, session, signal } = options;
+  // Rebuilt on every step so state changes apply to the next request.
+  const system = systemPrompt(workspace, options.instructions);
+  const tools = allowedToolDefinitions(activeTask(workspace));
+
+  const promptSize = system.length + JSON.stringify(tools).length;
+  if (await compactIfNeeded(provider, session, promptSize, signal)) {
+    options.onToolResult?.("compact", "Earlier conversation summarized", false);
+  }
+  if (signal.aborted) return undefined;
+
+  let reply: AssistantMessage | undefined;
+  for await (const event of provider.stream({
+    system,
+    messages: session.messagesForModel(),
+    tools,
+    signal,
+  })) {
+    if (event.type === "text") options.onText?.(event.delta);
+    else reply = event.message;
+  }
+  if (!reply) throw new Error("The model returned no response");
+
+  if (reply.stopReason === "error" || reply.stopReason === "aborted") {
+    session.saveFailedReply(reply);
+    if (reply.stopReason === "error") throw new Error(reply.errorMessage ?? "Model request failed");
+    return undefined;
+  }
+  session.addMessage(reply);
+  return reply;
+}
+
+/** Runs one tool the model asked for, and records the result so the model sees it. */
+async function runToolCall(
+  toolCall: ToolCallRequest,
+  reply: AssistantMessage,
+  options: RunOptions,
+): Promise<void> {
+  const { workspace, session, signal } = options;
+  let output: string;
+  let isError = true;
+
+  if (signal.aborted) output = "Cancelled by the user";
+  else if (reply.stopReason === "length")
+    output = "Not executed: the response was truncated. Repeat the call.";
+  else {
+    options.onToolStart?.(toolCall.name, toolCall.arguments);
+    const endTrace = workspace.telemetry?.start("tool", toolCall.name, toolCall.arguments);
+    try {
+      output = await runTool(workspace, toolCall.name, toolCall.arguments, signal);
+      isError = false;
+    } catch (error) {
+      output = error instanceof Error ? error.message : String(error);
+    }
+    endTrace?.({ failed: isError, output });
+  }
+
+  options.onToolResult?.(toolCall.name, output, isError);
+  session.addMessage({
+    role: "toolResult",
+    toolCallId: toolCall.id,
+    toolName: toolCall.name,
+    content: [{ type: "text", text: output }],
+    isError,
+    timestamp: Date.now(),
+  });
+}
+
+/** The text of every reply in these messages. */
+function textShownToUser(messages: Message[]): string {
+  return messages
+    .flatMap((message) =>
+      message.role === "assistant"
+        ? message.content.flatMap((block) => (block.type === "text" ? [block.text] : []))
+        : [],
+    )
+    .join("\n\n");
+}

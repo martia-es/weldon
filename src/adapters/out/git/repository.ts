@@ -1,61 +1,24 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
-import { relative, resolve } from "node:path";
-import type { CommandRunner, Repository } from "../../../ports/machine.ts";
-
-const git = (root: string, ...args: string[]) =>
-  execFileSync("git", ["--literal-pathspecs", ...args], {
-    cwd: root,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).toString();
-
-export function gitRepository(runner: CommandRunner): Repository {
+import type { CommandExecutor } from "../../../application/commands/command-executor.ts";
+import type { GitRepository } from "../../../application/git/git-repository.ts";
+import { createCommit } from "./create-commit.ts";
+import { getCommitDiff } from "./get-commit-diff.ts";
+import { getCurrentCommit } from "./get-current-commit.ts";
+import { getRepositoryRoot } from "./get-repository-root.ts";
+import { hashFileContent } from "./hash-file-content.ts";
+import { listChangedFiles } from "./list-changed-files.ts";
+import { resolveRepositoryPath } from "./resolve-repository-path.ts";
+import { stageFiles } from "./stage-files.ts";
+export function gitRepository(runner: CommandExecutor): GitRepository {
   return {
-    topFolder: (root) => git(root, "rev-parse", "--show-toplevel").trim(),
-    headCommit(root) {
-      try {
-        return git(root, "rev-parse", "HEAD").trim();
-      } catch {
-        return undefined;
-      }
-    },
-    uncommittedFiles(root) {
-      try {
-        return git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
-          .split("\0")
-          .filter(Boolean)
-          .map((entry) => entry.slice(3));
-      } catch {
-        return [];
-      }
-    },
-    contentHashes(root, files) {
-      if (files.length === 0) return {};
-      const top = git(root, "rev-parse", "--show-toplevel").trim();
-      return Object.fromEntries(
-        files.flatMap((file) => {
-          if (!existsSync(resolve(top, file))) return [[file, "deleted"]];
-          try {
-            return [[file, git(top, "hash-object", "--", file).trim()]];
-          } catch {
-            return [];
-          }
-        }),
-      );
-    },
-    relativeToRoot: (root, top, file) => relative(realpathSync(root), resolve(top, file)),
+    topFolder: getRepositoryRoot,
+    headCommit: getCurrentCommit,
+    uncommittedFiles: listChangedFiles,
+    contentHashes: hashFileContent,
+    relativeToRoot: resolveRepositoryPath,
     commit(top, files, message, options) {
-      git(top, "add", "-A", "--", ...files);
-      // Repository hooks can run project code, so the commit is sandboxed too.
-      return runner.run({
-        argv: ["git", "--literal-pathspecs", "commit", "-m", message, "--", ...files],
-        cwd: top,
-        ...options,
-        allowGit: true,
-        question: `Commit ${files.join(", ")}? Repository hooks will run without sandbox.`,
-        action: "commit",
-      });
+      stageFiles(top, files);
+      return createCommit(runner, top, files, message, options);
     },
-    commitPatch: (root, hash) => git(root, "show", "--stat", "--patch", "--format=commit %h %s", hash),
+    commitPatch: getCommitDiff,
   };
 }

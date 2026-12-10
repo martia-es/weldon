@@ -3,21 +3,21 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { piCatalog } from "../src/adapters/out/model/pi-ai.ts";
-import { loadMethodology } from "../src/adapters/out/storage/methodology-file.ts";
-import { projectSetup } from "../src/adapters/out/storage/project-setup.ts";
-import { userSettings } from "../src/adapters/out/storage/user-settings.ts";
-import { runInit } from "../src/application/onboarding/init.ts";
-import { runSetup } from "../src/application/onboarding/setup.ts";
+import { loadMethodology } from "../src/adapters/out/configuration/methodology-file.ts";
+import { projectSetup } from "../src/adapters/out/configuration/project-setup.ts";
+import { userSettings } from "../src/adapters/out/configuration/user-settings.ts";
+import { piCatalog } from "../src/adapters/out/models/pi-ai.ts";
+import { runSetup } from "../src/application/onboarding/configure-weldon.ts";
+import { runInit } from "../src/application/onboarding/initialize-project.ts";
+import type { SetupPrompter } from "../src/application/onboarding/setup-prompter.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
-import type { Prompter } from "../src/ports/prompter.ts";
 
-const setup = (prompt: Prompter, home: string) => runSetup(prompt, userSettings(home), piCatalog(home));
-const init = (prompt: Prompter, root: string, home: string) => runInit(prompt, projectSetup(root, home));
+const setup = (prompt: SetupPrompter, home: string) => runSetup(prompt, userSettings(home), piCatalog(home));
+const init = (prompt: SetupPrompter, root: string, home: string) => runInit(prompt, projectSetup(root, home));
 const temp = () => mkdtempSync(join(tmpdir(), "weldon-"));
 
 /** Answers in order; `undefined` takes the default. */
-function scripted(...answers: unknown[]): Prompter {
+function scripted(...answers: unknown[]): SetupPrompter {
   const next = (fallback: unknown) => {
     assert.ok(answers.length > 0, "Unexpected question");
     return answers.shift() ?? fallback;

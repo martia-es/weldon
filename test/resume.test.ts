@@ -4,9 +4,9 @@ import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { history } from "../src/adapters/in/cli/ui/render.ts";
+import { history } from "../src/adapters/in/cli/ui/render-conversation.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { listSessions, sessionFile } from "../src/adapters/out/storage/session-files.ts";
+import { listSessions, sessionFile } from "../src/adapters/out/sessions/session-files.ts";
 import { Session } from "../src/application/agent/session.ts";
 import {
   preexistingChangesOnResume,

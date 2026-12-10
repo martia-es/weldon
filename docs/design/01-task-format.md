@@ -47,6 +47,8 @@ created: 2026-12-07
 
 ## States
 
+These states and allowed transitions are defined in code; `methodology.md` cannot add or rearrange them. It can configure known conditions for entering existing states, including overrides by task type. Unknown state or condition names in gates are rejected. See [the implementation overview](../harness.md#9-methodology-states-and-conditions) for the current lifecycle, including cancellation and reopening.
+
 | From | To |
 | --- | --- |
 | backlog | definition |

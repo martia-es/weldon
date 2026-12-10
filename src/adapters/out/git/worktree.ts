@@ -1,13 +1,15 @@
 // One Git worktree and branch per task, and its delivery once accepted. Run by the harness, never by the model.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { describePullRequest } from "../../../application/git/pull-request-description.ts";
+import { deliverTask } from "../../../application/git/deliver-task.ts";
+import { startTaskWorktree } from "../../../application/git/start-task-worktree.ts";
+import type { Isolation } from "../../../application/git/task-worktrees.ts";
 import { activeTask, type Workspace } from "../../../application/workflow/workspace.ts";
 import { isClosed, type Task } from "../../../domain/task/task.ts";
-import { allowsNetwork } from "../../../domain/workflow/methodology.ts";
-import type { Isolation } from "../../../ports/machine.ts";
-import { git, succeeds } from "./exec.ts";
+import { createGitWorktree } from "./create-worktree.ts";
+import { git } from "./exec.ts";
 import { openPullRequest, remoteOf } from "./pull-request.ts";
+import { removeGitWorktree } from "./remove-worktree.ts";
 
 /** Where the project and the task's copy of it live. `folder` mirrors `main` inside the worktree. */
 function worktreePaths(main: string, id: string): { tree: string; folder: string } {
@@ -28,18 +30,6 @@ function setupLeftovers(folder: string): Set<string> {
   return new Set<string>(existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : []);
 }
 
-function branchName(task: Task): string {
-  const slug = task.meta.title
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  // A reopened task that was delivered needs a branch of its own.
-  const again = task.meta.reopened ? `-r${task.meta.reopened.times}` : "";
-  return `weldon/${task.meta.id}-${slug.slice(0, 40).replace(/-$/, "")}${again}`;
-}
-
 /** Keys loaded in the environment, which must never reach a pull request. */
 function secretValues(): string[] {
   return Object.entries(process.env).flatMap(([name, value]) =>
@@ -54,9 +44,7 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     const { tree, folder } = worktreePaths(main, task.meta.id);
     const branch = task.meta.branch!;
     if (!existsSync(tree)) {
-      git(main, "worktree", "prune");
-      const exists = succeeds(main, "rev-parse", "--verify", `refs/heads/${branch}`);
-      git(main, "worktree", "add", ...(exists ? [tree, branch] : ["-b", branch, tree, "HEAD"]));
+      createGitWorktree(main, tree, branch);
     }
     return folder;
   };
@@ -89,7 +77,7 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     const ignored = setupLeftovers(folder);
     const pending = workspace.repository.uncommittedFiles(tree).filter((file) => !ignored.has(file));
     if (pending.length) return `\nKept ${tree}: it has uncommitted changes (${pending.join(", ")}).`;
-    git(main, "worktree", "remove", "--force", tree);
+    removeGitWorktree(main, tree);
     return "\nRemoved the worktree.";
   };
   workspace.worktrees = { switchToActiveTaskFolder, removeWorktree };
@@ -116,46 +104,28 @@ export function createIsolation(workspace: Workspace, main: string, mode: "pr" |
     switchToActiveTaskFolder();
   };
 
-  const createWorktree = async (id: string, signal?: AbortSignal) => {
-    const task = workspace.registry.load(id);
-    if (!task.meta.branch) {
-      const base = git(main, "branch", "--show-current");
-      task.meta.branch = branchName(task);
-      if (base) task.meta.base = base;
-    }
-    const fresh = !existsSync(worktreePaths(main, id).tree);
-    const folder = ensureWorktree(task);
-    workspace.registry.save(task);
-    switchToActiveTaskFolder();
-    const { setup } = workspace.methodology;
-    const untouched = task.meta.commits.length === (task.meta.reopened?.commits ?? 0);
-    if (fresh && setup) await prepare(folder, setup, allowsNetwork(workspace.methodology, untouched), signal);
-    return `Working on branch ${task.meta.branch} in ${folder}`;
-  };
+  const createWorktree = (id: string, signal?: AbortSignal) =>
+    startTaskWorktree(id, signal, {
+      workspace,
+      currentBranch: () => git(main, "branch", "--show-current"),
+      isFresh: (taskId) => !existsSync(worktreePaths(main, taskId).tree),
+      ensureWorktree,
+      switchToActiveTaskFolder,
+      prepare,
+    });
 
-  const deliver = (id: string) => {
-    const task = workspace.registry.load(id);
-    const { branch, base } = task.meta;
-    if (!branch) return "";
-    const remote = mode === "pr" ? remoteOf(main) : undefined;
-    if (!remote) {
-      const why = mode === "pr" ? "There is no Git remote, so nothing was pushed. " : "";
-      return `${why}The work is in branch ${branch}: git merge ${branch}${removeWorktree(id)}`;
-    }
-    try {
-      const { tree, folder } = worktreePaths(main, id);
-      const description = describePullRequest(task, {
-        folders: [folder, tree, main, realpathSync(main)],
-        secrets: secretValues(),
-      });
-      const url = openPullRequest(main, remote, { branch, base, ...description });
-      workspace.registry.save({ ...task, meta: { ...task.meta, pr: url } });
-      return `Pull request: ${url}${removeWorktree(id)}`;
-    } catch (error) {
-      const detail = String((error as { stderr?: Buffer }).stderr ?? (error as Error).message).trim();
-      return `Could not publish ${branch}: ${detail}\nThe worktree is kept in ${worktreePaths(main, id).tree}. Retry with: git push -u ${remote} ${branch} && gh pr create --head ${branch}`;
-    }
-  };
+  const deliver = (id: string) =>
+    deliverTask(id, {
+      workspace,
+      main,
+      mode,
+      getRemote: () => remoteOf(main),
+      worktreePaths: (taskId) => worktreePaths(main, taskId),
+      realMain: () => realpathSync(main),
+      secrets: secretValues,
+      openPullRequest: (remote, request) => openPullRequest(main, remote, request),
+      removeWorktree,
+    });
 
   return {
     switchToActiveTaskFolder,

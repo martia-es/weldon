@@ -1,6 +1,6 @@
 // The conversation.
-import type { Message } from "../../ports/model.ts";
-import type { SessionStore } from "../../ports/session-store.ts";
+import type { Message } from "../models/language-model.ts";
+import type { SessionRepository } from "../sessions/session-repository.ts";
 
 /** With a store, what it already holds is loaded, to continue it. */
 export class Session {
@@ -10,9 +10,9 @@ export class Session {
   compaction: { summary: string; from: number } | undefined;
   /** Files the session changed and has not committed, with a hash of each. */
   uncommittedFiles: Record<string, string> = {};
-  private readonly store: SessionStore | undefined;
+  private readonly store: SessionRepository | undefined;
 
-  constructor(store?: SessionStore) {
+  constructor(store?: SessionRepository) {
     this.store = store;
     for (const entry of store?.load() ?? []) {
       if (entry.type === "compaction") {

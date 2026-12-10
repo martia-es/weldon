@@ -6,6 +6,8 @@ Status: **Agreed** (2026-12-07).
 
 `.weldon/methodology.md`: YAML frontmatter holds the rules the program evaluates; the Markdown body guides the model.
 
+The workflow's states, allowed transitions, and available condition kinds are defined in code. The file selects known conditions for existing states, optionally overriding them by task type, and defines check commands; it cannot add states, transitions, or condition kinds. Unknown state or condition names in gates are rejected. The Markdown body supplies guidance, not executable workflow rules.
+
 ```markdown
 ---
 checks:

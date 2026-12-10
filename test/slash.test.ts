@@ -3,10 +3,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type CommandContext, pickCommand, runCommand } from "../src/adapters/in/cli/commands/slash.ts";
+import {
+  type CommandContext,
+  pickCommand,
+  runCommand,
+} from "../src/adapters/in/cli/commands/slash-commands.ts";
 import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
+import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 

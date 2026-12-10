@@ -12,10 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { hasSandbox, sandboxCommand } from "../src/adapters/out/commands/sandbox.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox.ts";
-import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/index.ts";
+import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
+import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/tool-registry.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
 import {
   allowsNetwork,

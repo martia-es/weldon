@@ -1,14 +1,15 @@
 import type { Task } from "../../domain/task/task.ts";
 import type { Methodology } from "../../domain/workflow/methodology.ts";
-import type { Machine, Worktrees } from "../../ports/machine.ts";
-import type { TaskRegistry } from "../../ports/task-registry.ts";
-import type { Telemetry } from "../../ports/telemetry.ts";
+import type { Worktrees } from "../git/task-worktrees.ts";
+import type { TaskRepository } from "../tasks/task-repository.ts";
+import type { Telemetry } from "../telemetry/telemetry.ts";
+import type { ProjectServices } from "./project-services.ts";
 
 /** The work being done and how it must be done. */
 export interface Project {
   /** The task's worktree while it is being built. */
   root: string;
-  registry: TaskRegistry;
+  registry: TaskRepository;
   methodology: Methodology;
 }
 
@@ -23,7 +24,7 @@ export interface Conversation {
 }
 
 /** Everything a session works with. Take only the parts you need. */
-export interface Workspace extends Project, Machine, Conversation {
+export interface Workspace extends Project, ProjectServices, Conversation {
   /** Files already modified when the session started; they are never committed. */
   preexistingChanges: Set<string>;
   /** Asks the human. */
