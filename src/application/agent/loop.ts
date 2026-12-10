@@ -1,9 +1,9 @@
 // The agent loop: send the conversation to the model, run the tools it asks for, and repeat until it just answers.
 
 import type { AssistantMessage, Message, ModelProvider } from "../../ports/model.ts";
-import { uncommittedSessionFiles } from "../preexisting-changes.ts";
-import { observedProvider } from "../telemetry.ts";
-import { activeTask, type Workspace } from "../workspace.ts";
+import { uncommittedSessionFiles } from "../git/preexisting-changes.ts";
+import { observedProvider } from "../runtime/telemetry.ts";
+import { activeTask, type Workspace } from "../workflow/workspace.ts";
 import { compactIfNeeded } from "./compact.ts";
 import { systemPrompt } from "./prompt.ts";
 import type { Session } from "./session.ts";

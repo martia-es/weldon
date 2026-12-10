@@ -1,6 +1,6 @@
 import { writeScope } from "../../../domain/task/task.ts";
-import { commitSessionChanges } from "../../commit.ts";
-import { bash } from "../../shell.ts";
+import { commitSessionChanges } from "../../git/commit.ts";
+import { bash } from "../../runtime/shell.ts";
 import { defineTool, requiredString, stringType, type Tool } from "./tool.ts";
 
 const edit: Tool = {

@@ -1,6 +1,6 @@
 // What a pull request says about its task. It is published, so only chosen parts of the task go in, filtered:
 // never commands, their output, the history, the free notes or who approved.
-import { assumptions, criteria, parseSections, type Task } from "../domain/task/task.ts";
+import { assumptions, criteria, parseSections, type Task } from "../../domain/task/task.ts";
 
 /** What this machine knows must not be published. */
 export interface SensitiveData {

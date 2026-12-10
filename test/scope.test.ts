@@ -8,7 +8,7 @@ import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox } from "../src/adapters/out/sandbox/sandbox.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { assumptions } from "../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import { approve } from "../src/domain/workflow/transitions.ts";

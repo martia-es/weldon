@@ -1,6 +1,6 @@
 // What the model is told: the fixed rules first, then what depends on the project and the task.
 import { serializeTask } from "../../domain/task/task.ts";
-import { activeTask, type Workspace } from "../workspace.ts";
+import { activeTask, type Workspace } from "../workflow/workspace.ts";
 
 export const INSTRUCTIONS = `You are Weldon, a coding agent harness. You help the user define software work and then build it.
 

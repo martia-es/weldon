@@ -1,6 +1,6 @@
 import type { Status, Task } from "../../../domain/task/task.ts";
 import type { ToolDefinition } from "../../../ports/model.ts";
-import type { Workspace } from "../../workspace.ts";
+import type { Workspace } from "../../workflow/workspace.ts";
 
 export interface ToolCall {
   workspace: Workspace;

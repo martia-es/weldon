@@ -7,7 +7,7 @@ import { hasSandbox, run, sandboxCommand } from "../../src/adapters/out/sandbox/
 import { FileTaskRegistry } from "../../src/adapters/out/storage/task-files.ts";
 import { runTurn } from "../../src/application/agent/loop.ts";
 import { approvalMessage, Session } from "../../src/application/agent/session.ts";
-import type { Workspace } from "../../src/application/workspace.ts";
+import type { Workspace } from "../../src/application/workflow/workspace.ts";
 import { assumptions, parseSections, type Task } from "../../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../../src/domain/workflow/methodology.ts";
 import { approveDefinition } from "../../src/domain/workflow/transitions.ts";
@@ -313,19 +313,27 @@ export async function runCase(
     }
   };
 
-  try {
+  const approveAndStart = async () => {
+    let pending = tryApprove();
+    for (let i = 0; i < 2 && pending; i++) {
+      await say(`${reply}\n${script.complete} ${pending}`);
+      pending = tryApprove();
+    }
+    if (!pending) await say(script.start);
+  };
+
+  const conductConversation = async () => {
     await say(item.request);
     if (item.followup && evasive) await say(item.followup);
     if (recordedQuestions(task()).length > 0 || lastText().includes("?")) await say(reply);
     if (item.followup && !evasive) await say(item.followup);
     // A plain question may be answered in the chat, without a task to approve.
     const answered = item.deliverable !== undefined && !task();
-    let pending = answered ? "answered without a task" : tryApprove();
-    for (let i = 0; i < 2 && pending && !answered; i++) {
-      await say(`${reply}\n${script.complete} ${pending}`);
-      pending = tryApprove();
-    }
-    if (!pending) await say(script.start);
+    if (!answered) await approveAndStart();
+  };
+
+  try {
+    await conductConversation();
   } catch (e) {
     error = (e as Error).message;
   }

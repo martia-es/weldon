@@ -11,8 +11,8 @@ import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
 import { runTurn } from "../src/application/agent/loop.ts";
 import { Session } from "../src/application/agent/session.ts";
-import { observedRegistry } from "../src/application/telemetry.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import { observedRegistry } from "../src/application/runtime/telemetry.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function home(config: string): string {

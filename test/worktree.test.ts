@@ -8,7 +8,7 @@ import { createIsolation } from "../src/adapters/out/git/worktree.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup() {

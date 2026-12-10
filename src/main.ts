@@ -6,31 +6,31 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Session } from "../../../application/agent/session.ts";
-import type { FlowDependencies } from "../../../application/flow.ts";
-import { runInit } from "../../../application/init.ts";
-import { preexistingChangesOnResume } from "../../../application/preexisting-changes.ts";
-import { runSetup } from "../../../application/setup.ts";
-import { observedRegistry } from "../../../application/telemetry.ts";
-import { runChecks } from "../../../application/verify.ts";
-import { currentCommit, type Workspace } from "../../../application/workspace.ts";
-import type { ActiveModel } from "../../../ports/model.ts";
-import { createIsolation } from "../../out/git/worktree.ts";
-import { localMachine } from "../../out/local.ts";
-import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
-import { loadMethodology } from "../../out/storage/methodology-file.ts";
-import { projectSetup } from "../../out/storage/project-setup.ts";
-import { listSessions, sessionFile } from "../../out/storage/session-files.ts";
-import { FileTaskRegistry } from "../../out/storage/task-files.ts";
-import { userSettings } from "../../out/storage/user-settings.ts";
-import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
-import { chooseSession } from "./commands/resume.ts";
-import { repl } from "./repl.ts";
-import { continueWhileStepLimited, runAndShowTurn } from "./turn.ts";
-import { logo, welcome } from "./ui/banner.ts";
-import { terminalPrompter } from "./ui/prompt.ts";
-import { activityLine, history } from "./ui/render.ts";
-import { openTerminal, type Terminal } from "./ui/terminal.ts";
+import { chooseSession } from "./adapters/in/cli/commands/resume.ts";
+import { repl } from "./adapters/in/cli/repl.ts";
+import { continueWhileStepLimited, runAndShowTurn } from "./adapters/in/cli/turn.ts";
+import { logo, welcome } from "./adapters/in/cli/ui/banner.ts";
+import { terminalPrompter } from "./adapters/in/cli/ui/prompt.ts";
+import { activityLine, history } from "./adapters/in/cli/ui/render.ts";
+import { openTerminal, type Terminal } from "./adapters/in/cli/ui/terminal.ts";
+import { createIsolation } from "./adapters/out/git/worktree.ts";
+import { localMachine } from "./adapters/out/local.ts";
+import { activeModel, piCatalog } from "./adapters/out/model/pi-ai.ts";
+import { loadMethodology } from "./adapters/out/storage/methodology-file.ts";
+import { projectSetup } from "./adapters/out/storage/project-setup.ts";
+import { listSessions, sessionFile } from "./adapters/out/storage/session-files.ts";
+import { FileTaskRegistry } from "./adapters/out/storage/task-files.ts";
+import { userSettings } from "./adapters/out/storage/user-settings.ts";
+import { memtraceSettings, memtraceTelemetry } from "./adapters/out/telemetry/memtrace.ts";
+import { Session } from "./application/agent/session.ts";
+import { preexistingChangesOnResume } from "./application/git/preexisting-changes.ts";
+import { runInit } from "./application/onboarding/init.ts";
+import { runSetup } from "./application/onboarding/setup.ts";
+import { observedRegistry } from "./application/runtime/telemetry.ts";
+import type { FlowDependencies } from "./application/workflow/flow.ts";
+import { runChecks } from "./application/workflow/verify.ts";
+import { currentCommit, type Workspace } from "./application/workflow/workspace.ts";
+import type { ActiveModel } from "./ports/model.ts";
 
 const root = process.cwd();
 const setup = () => runSetup(terminalPrompter(), userSettings(), piCatalog());
@@ -43,7 +43,7 @@ const USAGE = `Usage:
 
 function printVersion(): void {
   const pkg = JSON.parse(
-    readFileSync(join(fileURLToPath(new URL("../../../..", import.meta.url)), "package.json"), "utf8"),
+    readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), "package.json"), "utf8"),
   );
   console.log(pkg.version);
 }

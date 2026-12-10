@@ -4,9 +4,9 @@ import {
   type FlowDependencies,
   offerNextDecisions,
   rejectAndAskForFix,
-} from "../../../../application/flow.ts";
-import { block, cancel, reopen, unblock } from "../../../../application/lifecycle.ts";
-import { activate, activeTask, type Workspace } from "../../../../application/workspace.ts";
+} from "../../../../application/workflow/flow.ts";
+import { block, cancel, reopen, unblock } from "../../../../application/workflow/lifecycle.ts";
+import { activate, activeTask, type Workspace } from "../../../../application/workflow/workspace.ts";
 import { isClosed, type Task } from "../../../../domain/task/task.ts";
 import type { ActiveModel } from "../../../../ports/model.ts";
 import { INTRO } from "../guide.ts";

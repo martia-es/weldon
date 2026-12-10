@@ -1,5 +1,5 @@
 // Tells the agent's uncommitted changes from the user's across restarts, so a resumed session can commit its own.
-import type { Workspace } from "./workspace.ts";
+import type { Workspace } from "../workflow/workspace.ts";
 
 type Reader = Pick<Workspace, "repository" | "root">;
 

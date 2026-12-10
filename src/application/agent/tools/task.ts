@@ -13,8 +13,8 @@ import {
   type TaskType,
 } from "../../../domain/task/task.ts";
 import { transition } from "../../../domain/workflow/transitions.ts";
-import { activateIfFree, block, cancel, reopen, unblock } from "../../lifecycle.ts";
-import { currentCommit } from "../../workspace.ts";
+import { activateIfFree, block, cancel, reopen, unblock } from "../../workflow/lifecycle.ts";
+import { currentCommit } from "../../workflow/workspace.ts";
 import { alwaysAllowed, defineTool, requiredString, stringType, type Tool } from "./tool.ts";
 
 const createTask: Tool = {

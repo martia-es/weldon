@@ -11,7 +11,7 @@ import { Session } from "../src/application/agent/session.ts";
 import {
   preexistingChangesOnResume,
   uncommittedSessionFiles,
-} from "../src/application/preexisting-changes.ts";
+} from "../src/application/git/preexisting-changes.ts";
 
 test("lists past sessions, most recent first, and replays their messages", () => {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));

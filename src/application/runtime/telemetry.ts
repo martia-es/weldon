@@ -1,8 +1,8 @@
 // Reports model calls and task changes by wrapping their ports, so their users stay unaware.
-import type { Task } from "../domain/task/task.ts";
-import type { ModelProvider } from "../ports/model.ts";
-import type { TaskRegistry } from "../ports/task-registry.ts";
-import type { Telemetry } from "../ports/telemetry.ts";
+import type { Task } from "../../domain/task/task.ts";
+import type { ModelProvider } from "../../ports/model.ts";
+import type { TaskRegistry } from "../../ports/task-registry.ts";
+import type { Telemetry } from "../../ports/telemetry.ts";
 
 export function observedProvider(provider: ModelProvider, telemetry: Telemetry): ModelProvider {
   return {

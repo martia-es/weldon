@@ -1,6 +1,6 @@
 // Blocking, cancelling and reopening, shared by the user's commands and the agent's tools.
-import { cancelTask, reopenTask, setBlocked } from "../domain/workflow/transitions.ts";
-import { activate, type Workspace } from "./workspace.ts";
+import { cancelTask, reopenTask, setBlocked } from "../../domain/workflow/transitions.ts";
+import { activate, type Workspace } from "../workflow/workspace.ts";
 
 export function block(
   workspace: Pick<Workspace, "registry">,

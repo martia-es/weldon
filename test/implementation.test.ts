@@ -16,7 +16,7 @@ import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/index.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import {
   allowsNetwork,
   DEFAULT_METHODOLOGY,

@@ -7,8 +7,8 @@ import { piCatalog } from "../src/adapters/out/model/pi-ai.ts";
 import { loadMethodology } from "../src/adapters/out/storage/methodology-file.ts";
 import { projectSetup } from "../src/adapters/out/storage/project-setup.ts";
 import { userSettings } from "../src/adapters/out/storage/user-settings.ts";
-import { runInit } from "../src/application/init.ts";
-import { runSetup } from "../src/application/setup.ts";
+import { runInit } from "../src/application/onboarding/init.ts";
+import { runSetup } from "../src/application/onboarding/setup.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import type { Prompter } from "../src/ports/prompter.ts";
 

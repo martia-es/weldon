@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox } from "../src/adapters/out/sandbox/sandbox.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/verify.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/workflow/verify.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { replaceSection } from "../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 

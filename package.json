@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "weldon": "src/adapters/in/cli/main.ts"
+    "weldon": "src/main.ts"
   },
   "engines": {
     "node": ">=22.19.0"
@@ -15,7 +15,7 @@
     "eval": "node --experimental-strip-types evals/run.ts",
     "eval:stats": "node --experimental-strip-types evals/stats.ts",
     "eval:optimize": "evals/.venv/bin/python evals/optimize.py",
-    "start": "node --experimental-strip-types src/adapters/in/cli/main.ts",
+    "start": "node --experimental-strip-types src/main.ts",
     "lint": "biome check ."
   },
   "dependencies": {

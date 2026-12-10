@@ -1,6 +1,6 @@
 // Tells the user what is expected from them. Plain text: the model never sees it.
 
-import { isReadyToApprove } from "../../../application/flow.ts";
+import { isReadyToApprove } from "../../../application/workflow/flow.ts";
 import { openQuestions, type Task } from "../../../domain/task/task.ts";
 import type { Methodology } from "../../../domain/workflow/methodology.ts";
 import { approveDefinition } from "../../../domain/workflow/transitions.ts";

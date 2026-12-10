@@ -14,13 +14,13 @@ import {
   type Status,
   suggestedAnswers,
   type Task,
-} from "../domain/task/task.ts";
-import type { Methodology } from "../domain/workflow/methodology.ts";
-import { approveDefinition, transition } from "../domain/workflow/transitions.ts";
-import type { FlowUI } from "../ports/flow-ui.ts";
-import type { Isolation } from "../ports/machine.ts";
-import { acceptResult, type CheckResult, rejectResult, taskDiff } from "./verify.ts";
-import { activeTask, type Workspace } from "./workspace.ts";
+} from "../../domain/task/task.ts";
+import type { Methodology } from "../../domain/workflow/methodology.ts";
+import { approveDefinition, transition } from "../../domain/workflow/transitions.ts";
+import type { FlowUI } from "../../ports/flow-ui.ts";
+import type { Isolation } from "../../ports/machine.ts";
+import { acceptResult, type CheckResult, rejectResult, taskDiff } from "../workflow/verify.ts";
+import { activeTask, type Workspace } from "../workflow/workspace.ts";
 
 export interface FlowDependencies {
   workspace: Workspace;

@@ -1,8 +1,8 @@
-import type { Task } from "../domain/task/task.ts";
-import type { Methodology } from "../domain/workflow/methodology.ts";
-import type { Machine, Worktrees } from "../ports/machine.ts";
-import type { TaskRegistry } from "../ports/task-registry.ts";
-import type { Telemetry } from "../ports/telemetry.ts";
+import type { Task } from "../../domain/task/task.ts";
+import type { Methodology } from "../../domain/workflow/methodology.ts";
+import type { Machine, Worktrees } from "../../ports/machine.ts";
+import type { TaskRegistry } from "../../ports/task-registry.ts";
+import type { Telemetry } from "../../ports/telemetry.ts";
 
 /** The work being done and how it must be done. */
 export interface Project {

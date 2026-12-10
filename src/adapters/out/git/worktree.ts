@@ -1,8 +1,8 @@
 // One Git worktree and branch per task, and its delivery once accepted. Run by the harness, never by the model.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { describePullRequest } from "../../../application/pull-request-description.ts";
-import { activeTask, type Workspace } from "../../../application/workspace.ts";
+import { describePullRequest } from "../../../application/git/pull-request-description.ts";
+import { activeTask, type Workspace } from "../../../application/workflow/workspace.ts";
 import { isClosed, type Task } from "../../../domain/task/task.ts";
 import { allowsNetwork } from "../../../domain/workflow/methodology.ts";
 import type { Isolation } from "../../../ports/machine.ts";

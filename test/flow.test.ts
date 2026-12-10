@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { continueWhileStepLimited } from "../src/adapters/in/cli/turn.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { offerNextDecisions } from "../src/application/flow.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import { offerNextDecisions } from "../src/application/workflow/flow.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { openQuestions, replaceSection } from "../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 

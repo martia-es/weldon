@@ -7,7 +7,7 @@ import { type CommandContext, pickCommand, runCommand } from "../src/adapters/in
 import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function setup(answers: string[] = []) {

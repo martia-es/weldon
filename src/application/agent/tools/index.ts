@@ -1,6 +1,6 @@
 import type { Task } from "../../../domain/task/task.ts";
 import type { ToolDefinition } from "../../../ports/model.ts";
-import { activeTask, type Workspace } from "../../workspace.ts";
+import { activeTask, type Workspace } from "../../workflow/workspace.ts";
 import { IMPLEMENTATION_TOOLS } from "./implementation.ts";
 import { READ_TOOLS } from "./read.ts";
 import { TASK_TOOLS } from "./task.ts";

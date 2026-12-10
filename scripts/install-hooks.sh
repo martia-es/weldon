@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala el hook pre-commit: antes de cada commit ejecuta typecheck y tests.
+# Instala el hook pre-commit: ejecuta lint, typecheck y tests.
 set -e
 
 root="$(git rev-parse --show-toplevel)"
@@ -9,6 +9,8 @@ cat > "$hook" <<'EOF'
 #!/bin/sh
 # Instalado por scripts/install-hooks.sh
 set -e
+echo "pre-commit: npm run lint"
+npm run lint
 echo "pre-commit: npm run typecheck"
 npm run typecheck
 echo "pre-commit: npm test"

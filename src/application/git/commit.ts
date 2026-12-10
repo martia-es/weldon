@@ -1,6 +1,6 @@
-import { isFileAllowed, outOfScopeMessage, type Task, writeScope } from "../domain/task/task.ts";
-import { allowsNetwork } from "../domain/workflow/methodology.ts";
-import type { Workspace } from "./workspace.ts";
+import { isFileAllowed, outOfScopeMessage, type Task, writeScope } from "../../domain/task/task.ts";
+import { allowsNetwork } from "../../domain/workflow/methodology.ts";
+import type { Workspace } from "../workflow/workspace.ts";
 
 export async function commitSessionChanges(
   workspace: Workspace,

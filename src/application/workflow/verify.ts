@@ -1,8 +1,8 @@
 // Verification and acceptance. Run by the harness for the human; none of this is a model tool.
-import { addHistory, criteria, parseSections, replaceSection, type Task } from "../domain/task/task.ts";
-import { allowsNetwork } from "../domain/workflow/methodology.ts";
-import { approve, type TransitionResult, transition } from "../domain/workflow/transitions.ts";
-import { currentCommit, type Workspace } from "./workspace.ts";
+import { addHistory, criteria, parseSections, replaceSection, type Task } from "../../domain/task/task.ts";
+import { allowsNetwork } from "../../domain/workflow/methodology.ts";
+import { approve, type TransitionResult, transition } from "../../domain/workflow/transitions.ts";
+import { currentCommit, type Workspace } from "../workflow/workspace.ts";
 
 export interface CheckResult {
   check: string;

@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { createIsolation } from "../src/adapters/out/git/worktree.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
-import { describePullRequest } from "../src/application/pull-request-description.ts";
-import type { Workspace } from "../src/application/workspace.ts";
+import { describePullRequest } from "../src/application/git/pull-request-description.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { replaceSection, type Task } from "../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
