@@ -1,5 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
-// Entry point of the terminal interface.
+// Entry point of the terminal interface. Read `main` at the bottom first:
+//   runSubcommand (init, setup, --version) or startConversation (openWorkspace → openTerminal → createFlow → repl).
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
@@ -13,6 +14,7 @@ import { projectSetup } from "../../out/storage/project-setup.ts";
 import { userSettings } from "../../out/storage/user-settings.ts";
 import { FileTaskRegistry } from "../../out/storage/task-files.ts";
 import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
+import type { ActiveModel } from "../../../ports/model.ts";
 import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
 import { observedRegistry } from "../../../application/telemetry.ts";
 import { Session } from "../../../application/agent/session.ts";
@@ -28,7 +30,7 @@ import { repl } from "./repl.ts";
 import { logo, welcome } from "./ui/banner.ts";
 import { terminalPrompter } from "./ui/prompt.ts";
 import { activityLine, history } from "./ui/render.ts";
-import { openTerminal } from "./ui/terminal.ts";
+import { openTerminal, type Terminal } from "./ui/terminal.ts";
 
 const root = process.cwd();
 const setup = () => runSetup(terminalPrompter(), userSettings(), piCatalog());
@@ -39,95 +41,130 @@ const USAGE = `Usage:
   weldon setup    choose the model, API key and personal methodology
   weldon --version, -v  print the version and exit`;
 
-const resume = process.argv[2] === "--resume";
-const subcommand = resume ? undefined : process.argv[2];
-if (subcommand === "--version" || subcommand === "-v") {
+function printVersion(): void {
   const pkg = JSON.parse(readFileSync(join(fileURLToPath(new URL("../../../..", import.meta.url)), "package.json"), "utf8"));
   console.log(pkg.version);
-  process.exit(0);
 }
-try {
+
+const isFirstRun = () => process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"));
+
+/** Runs `weldon <subcommand>` and returns the exit code. */
+async function runSubcommand(subcommand: string): Promise<number> {
+  if (subcommand === "--version" || subcommand === "-v") {
+    printVersion();
+    return 0;
+  }
   if (subcommand === "setup" || subcommand === "init") console.log(logo());
   if (subcommand === "setup") await setup();
   else if (subcommand === "init") await runInit(terminalPrompter(), projectSetup(root));
-  else if (subcommand) console.log(USAGE);
-  // First run: configure before anything else.
-  else if (process.stdin.isTTY && !process.env.WELDON_MODEL && !existsSync(join(homedir(), ".weldon", "config.yaml"))) {
-    console.log(logo());
-    await setup();
-    process.exit(0);
-  }
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  else console.log(USAGE);
+  return ["setup", "init", "help", "--help", "-h"].includes(subcommand) ? 0 : 1;
 }
-if (subcommand) process.exit(["setup", "init", "help", "--help", "-h"].includes(subcommand) ? 0 : 1);
 
-// From here on, only wiring: build each piece and hand it to whoever uses it.
-const model = activeModel();
-const sessions = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
-const sessionId = resume ? await chooseSession(listSessions(sessions), process.argv[3]) : randomUUID().slice(0, 8);
-const confirm = (question: string) => terminal.confirm(question);
-const machine = localMachine(confirm);
-const workspace: Workspace = {
-  ...machine,
-  root,
-  registry: new FileTaskRegistry(root),
-  methodology: loadMethodology(root),
-  sessionId,
-  preexistingChanges: new Set(machine.repository.uncommittedFiles(root)),
-  confirm,
-};
-const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
-// What this session left uncommitted is still its own work.
-if (resume) workspace.preexistingChanges = preexistingChangesOnResume(workspace, session.uncommittedFiles);
-// Back to the unfinished task this session was working on.
-if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
-// Off unless the user's configuration turns it on.
-const memtrace = memtraceSettings();
-if (memtrace) {
-  workspace.telemetry = await memtraceTelemetry(memtrace, { sessionId, taskId: () => workspace.activeTaskId });
+/** The project and the session being worked on, new or resumed. */
+function openWorkspace(sessionId: string, session: Session, resumed: boolean, confirm: Workspace["confirm"] & {}): Workspace {
+  const machine = localMachine(confirm);
+  const workspace: Workspace = {
+    ...machine,
+    root,
+    registry: new FileTaskRegistry(root),
+    methodology: loadMethodology(root),
+    sessionId,
+    preexistingChanges: new Set(machine.repository.uncommittedFiles(root)),
+    confirm,
+  };
+  if (resumed) {
+    // What this session left uncommitted is still its own work.
+    workspace.preexistingChanges = preexistingChangesOnResume(workspace, session.uncommittedFiles);
+    // Back to the unfinished task this session was working on.
+    workspace.activeTaskId = workspace.registry.list().findLast((task) => task.meta.sessions.includes(sessionId))?.meta.id;
+  }
+  return workspace;
+}
+
+/** Off unless the user's configuration turns it on. */
+async function enableTelemetry(workspace: Workspace): Promise<void> {
+  const settings = memtraceSettings();
+  if (!settings) return;
+  workspace.telemetry = await memtraceTelemetry(settings, { sessionId: workspace.sessionId, taskId: () => workspace.activeTaskId });
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
 }
-const { telemetry } = workspace;
-const terminal = openTerminal(telemetry && (() => telemetry.close()));
 
-const delivery = workspace.methodology.delivery ?? "pr";
-// Without a commit there is nothing to branch from.
-const isolation = delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
+/** Connects the decisions of the human with the agent, the checks and the worktrees. */
+function createFlow(workspace: Workspace, session: Session, model: ActiveModel, terminal: Terminal, log: string[]): FlowDependencies {
+  const delivery = workspace.methodology.delivery ?? "pr";
+  // Without a commit there is nothing to branch from.
+  const isolation = delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
 
-const log: string[] = [];
-const flow: FlowDependencies = {
-  isolation,
-  workspace,
-  ui: terminal,
-  userName: userInfo().username,
-  async sendToAgent(message) {
-    let stopped = false;
-    const once = (next: string) =>
+  return {
+    isolation,
+    workspace,
+    ui: terminal,
+    userName: userInfo().username,
+    async sendToAgent(message) {
+      let stopped = false;
+      const runOnce = (next: string) =>
+        terminal.cancellable(async (signal) => {
+          isolation?.switchToActiveTaskFolder();
+          const reachedStepLimit = await runAndShowTurn(next, { provider: model.provider, workspace, session, signal }, log);
+          stopped = signal.aborted;
+          return reachedStepLimit;
+        });
+      await continueWhileStepLimited(message, runOnce, terminal);
+      return !stopped;
+    },
+    runChecks: (id) =>
       terminal.cancellable(async (signal) => {
         isolation?.switchToActiveTaskFolder();
-        const limited = await runAndShowTurn(next, { provider: model.provider, workspace, session, signal }, log);
-        stopped = signal.aborted;
-        return limited;
-      });
-    await continueWhileStepLimited(message, once, terminal);
-    return !stopped;
-  },
-  runChecks: (id) =>
-    terminal.cancellable(async (signal) => {
-      isolation?.switchToActiveTaskFolder();
-      const activity = activityLine();
-      activity.show("Running checks");
-      try {
-        return await runChecks(workspace, id, signal);
-      } finally {
-        activity.hide();
-      }
-    }),
-};
+        const activity = activityLine();
+        activity.show("Running checks");
+        try {
+          return await runChecks(workspace, id, signal);
+        } finally {
+          activity.hide();
+        }
+      }),
+  };
+}
 
-console.log(welcome(model.name, root));
-if (resume) console.log(`\n${history(session.messages)}`);
-await repl({ flow, session, model, terminal, log });
-terminal.close();
+async function startConversation(resumed: boolean, wantedSessionId: string | undefined): Promise<void> {
+  const model = activeModel();
+  const sessionsFolder = join(homedir(), ".weldon", "sessions", root.replace(/[/\\:]/g, "-"));
+  const sessionId = resumed ? await chooseSession(listSessions(sessionsFolder), wantedSessionId) : randomUUID().slice(0, 8);
+  const session = new Session(sessionFile(join(sessionsFolder, `${sessionId}.jsonl`)));
+
+  // The terminal opens later; nothing is confirmed before that.
+  let terminal: Terminal;
+  const workspace = openWorkspace(sessionId, session, resumed, (question) => terminal.confirm(question));
+  await enableTelemetry(workspace);
+  const { telemetry } = workspace;
+  terminal = openTerminal(telemetry && (() => telemetry.close()));
+
+  const log: string[] = [];
+  const flow = createFlow(workspace, session, model, terminal, log);
+  console.log(welcome(model.name, root));
+  if (resumed) console.log(`\n${history(session.messages)}`);
+  await repl({ flow, session, model, terminal, log });
+  terminal.close();
+}
+
+async function main(): Promise<void> {
+  const [first, second] = process.argv.slice(2);
+  const resumed = first === "--resume";
+  const subcommand = resumed ? undefined : first;
+  try {
+    if (subcommand) process.exit(await runSubcommand(subcommand));
+    // First run: configure before anything else.
+    if (isFirstRun()) {
+      console.log(logo());
+      await setup();
+      process.exit(0);
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+  await startConversation(resumed, second);
+}
+
+await main();
