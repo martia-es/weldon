@@ -54,7 +54,7 @@ Ports and adapters: dependencies point inwards.
 | `src/domain/` | Tasks, methodology and transitions. No disk or network | Nothing outside it |
 | `src/ports/` | Interfaces the application needs from outside | `domain` |
 | `src/application/` | Use cases. `agent/` holds the loop, session, prompt, compaction and tools | `domain`, `ports` |
-| `src/adapters/in/` | The terminal. `cli/main.ts` builds and wires everything | Everything |
+| `src/adapters/in/` | The terminal (REPL, commands, UI). `src/main.ts` builds and wires everything | Everything |
 | `src/adapters/out/` | Disk, Git, sandbox and model | `domain`, `ports`, `application` |
 
 `test/architecture.test.ts` fails if the core imports adapters, `node:fs`, `node:os`, `node:child_process`, `node:readline` or `@clack`, or imports anything but types from `pi-ai`.
@@ -75,7 +75,7 @@ Ports and adapters: dependencies point inwards.
 
 ### The `Workspace` object
 
-It is what the loop and the tools receive (`application/workspace.ts`):
+It is what the loop and the tools receive (`application/workflow/workspace.ts`):
 
 | Field | Meaning |
 |---|---|
@@ -97,7 +97,7 @@ It is what the loop and the tools receive (`application/workspace.ts`):
 | `weldon setup` | Model, API key and personal methodology |
 | `weldon --version`, `-v` | Version |
 
-Order in `adapters/in/cli/main.ts`:
+Order in `src/main.ts`:
 
 1. In an interactive terminal, with no `WELDON_MODEL` and no `~/.weldon/config.yaml`, runs `setup` and exits.
 2. Loads the model (`activeModel()`).
@@ -360,7 +360,7 @@ The project one is used (`.weldon/methodology.md`), otherwise the personal one (
 
 ## 10. Human decisions and verification
 
-`application/flow.ts`. After each turn, `advance()` looks at the state and offers the decision that is due. None of this is reachable by the model.
+`application/workflow/flow.ts`. After each turn, `advance()` looks at the state and offers the decision that is due. None of this is reachable by the model.
 
 | State | Menu |
 |---|---|
@@ -371,7 +371,7 @@ The project one is used (`.weldon/methodology.md`), otherwise the personal one (
 
 **Build**: creates the worktree, moves to `in_progress` and sends a `[Weldon]` message to the agent.
 
-**Verify** (`application/verify.ts`):
+**Verify** (`application/workflow/verify.ts`):
 
 1. Checks run only if the `done` conditions include `checks_passed`.
 2. There must be no uncommitted changes (except `.weldon/`).
@@ -436,7 +436,7 @@ This applies to commands, not to model calls.
 
 ## 13. Git, worktrees and delivery
 
-### Commit (`application/commit.ts`)
+### Commit (`application/git/commit.ts`)
 
 1. Takes the modified files, excluding `.weldon` and `.env*`.
 2. Excludes those in `baseline`.
@@ -458,7 +458,7 @@ With `delivery` set to `pr` or `local`:
 
 `local` (or `pr` without a remote) leaves the branch for you to merge. `pr` runs `git push --no-verify` and `gh pr create`.
 
-The PR description (`application/pull-request-description.ts`) only includes the problem, outcome, scope, answered questions, assumptions, criteria and check names. It redacts known keys, secret patterns, local paths and code blocks, and neutralizes mentions.
+The PR description (`application/git/pull-request-description.ts`) only includes the problem, outcome, scope, answered questions, assumptions, criteria and check names. It redacts known keys, secret patterns, local paths and code blocks, and neutralizes mentions.
 
 ## 14. Terminal interface
 
