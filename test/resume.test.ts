@@ -8,17 +8,17 @@ import { listSessions, sessionFile } from "../src/adapters/out/storage/session-f
 import { Session } from "../src/application/agent/session.ts";
 import { history } from "../src/adapters/in/cli/ui/render.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
-import { pendingWork, resumedBaseline } from "../src/application/baseline.ts";
+import { uncommittedSessionFiles, preexistingChangesOnResume } from "../src/application/preexisting-changes.ts";
 
 test("lists past sessions, most recent first, and replays their messages", () => {
   const dir = mkdtempSync(join(tmpdir(), "weldon-"));
   assert.deepEqual(listSessions(dir), []);
   const old = new Session(sessionFile(join(dir, "old.jsonl")));
-  old.add({ role: "user", content: "add login", timestamp: 1 });
-  old.add({ role: "user", content: "[Weldon] approved", timestamp: 2 });
-  old.add({ role: "user", content: "use email", timestamp: 3 });
+  old.addMessage({ role: "user", content: "add login", timestamp: 1 });
+  old.addMessage({ role: "user", content: "[Weldon] approved", timestamp: 2 });
+  old.addMessage({ role: "user", content: "use email", timestamp: 3 });
   utimesSync(join(dir, "old.jsonl"), 1, 1);
-  new Session(sessionFile(join(dir, "new.jsonl"))).add({ role: "user", content: "b", timestamp: 4 });
+  new Session(sessionFile(join(dir, "new.jsonl"))).addMessage({ role: "user", content: "b", timestamp: 4 });
 
   const [first, second] = listSessions(dir);
   assert.equal(first?.id, "new");
@@ -39,10 +39,10 @@ test("a resumed session still owns the changes it left, unless someone touched t
   write("edited.txt", "done by the agent");
 
   const path = join(mkdtempSync(join(tmpdir(), "weldon-")), "s.jsonl");
-  new Session(sessionFile(path)).leave(pendingWork({ repository, root, baseline }));
+  new Session(sessionFile(path)).saveUncommittedFiles(uncommittedSessionFiles({ repository, root, baseline }));
   write("edited.txt", "changed by the human afterwards");
   write("later.txt", "mine");
 
-  const { left } = new Session(sessionFile(path));
-  assert.deepEqual([...resumedBaseline({ repository, root }, left)].sort(), ["edited.txt", "human.txt", "later.txt"]);
+  const { uncommittedFiles } = new Session(sessionFile(path));
+  assert.deepEqual([...preexistingChangesOnResume({ repository, root }, uncommittedFiles)].sort(), ["edited.txt", "human.txt", "later.txt"]);
 });

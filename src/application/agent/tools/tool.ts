@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../../../ports/model.ts";
+import type { ToolDefinition } from "../../../ports/model.ts";
 import type { Status, Task } from "../../../domain/task/task.ts";
 import type { Workspace } from "../../workspace.ts";
 
@@ -10,23 +10,23 @@ export interface ToolCall {
 }
 
 export interface Tool {
-  spec: ToolSpec;
+  definition: ToolDefinition;
   /** `status` is undefined without an active task or when it is blocked. */
-  allowedIn(status: Status | undefined): boolean;
+  isAllowedIn(status: Status | undefined): boolean;
   execute(call: ToolCall): string | Promise<string>;
 }
 
-export const string = { type: "string" } as const;
+export const stringType = { type: "string" } as const;
 
-export const spec = (name: string, description: string, properties: Record<string, object>): ToolSpec => ({
+export const defineTool = (name: string, description: string, properties: Record<string, object>): ToolDefinition => ({
   name,
   description,
   parameters: { type: "object", properties, required: Object.keys(properties), additionalProperties: false },
 });
 
-export const always = () => true;
+export const alwaysAllowed = () => true;
 
-export function text(args: Record<string, unknown>, key: string): string {
+export function requiredString(args: Record<string, unknown>, key: string): string {
   const value = args[key];
   if (typeof value !== "string" || !value) throw new Error(`Argument "${key}" must be a non-empty string`);
   return value;

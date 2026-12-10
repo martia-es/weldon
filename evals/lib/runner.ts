@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runTurn } from "../../src/application/agent/loop.ts";
-import { approvalNotice, Session } from "../../src/application/agent/session.ts";
+import { approvalMessage, Session } from "../../src/application/agent/session.ts";
 import { DEFAULT_METHODOLOGY } from "../../src/domain/workflow/methodology.ts";
 import type { ModelProvider } from "../../src/ports/model.ts";
 import { FileTaskRegistry } from "../../src/adapters/out/storage/task-files.ts";
@@ -179,7 +179,7 @@ export async function runCase(
       const { result } = approveDefinition(current, "eval", context);
       if (!result.ok) return result.reasons.join("; ");
       registry.save(result.task);
-      session.add(approvalNotice(current.meta.id, "Approved and moved to todo."));
+      session.addMessage(approvalMessage(current.meta.id, "Approved and moved to todo."));
     } catch (e) {
       return (e as Error).message;
     }

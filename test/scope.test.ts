@@ -17,7 +17,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), turn: 1 };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), turnNumber: 1 };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const approveNow = () => approve(registry.load("T-0001"), "definition", "human", { methodology: DEFAULT_METHODOLOGY });
   return { root, registry, workspace, call, approveNow };
@@ -31,7 +31,7 @@ test("a definition with an unanswered question cannot be approved", async () => 
   assert.throws(approveNow, /spaces count/);
   await assert.rejects(call("answer_question", { number: 1, answer: "Yes" }), /not replied/);
   await assert.rejects(call("update_task", { section: "Open questions", content: "" }), /cannot be changed/);
-  workspace.turn = 2;
+  workspace.turnNumber = 2;
   await call("answer_question", { number: 1, answer: "No" });
   assert.doesNotThrow(approveNow);
 });

@@ -29,12 +29,12 @@ While implementing, stay within the approved scope; if it must change, or someth
 Run the project tests, commit with git_commit, then request verify.
 </implementation>`;
 
-const section = (name: string, content: string) => `<${name}>\n${content}\n</${name}>`;
+const xmlSection = (name: string, content: string) => `<${name}>\n${content}\n</${name}>`;
 
-const NOTES_LIMIT = 20_000;
+const PROJECT_INSTRUCTIONS_LIMIT = 20_000;
 
 /** The conventions the project writes for agents. AGENTS.md wins over CLAUDE.md. */
-function projectNotes({ files, root }: Workspace): string | undefined {
+function readProjectInstructions({ files, root }: Workspace): string | undefined {
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     let content: string;
     try {
@@ -43,8 +43,8 @@ function projectNotes({ files, root }: Workspace): string | undefined {
       continue; // missing, or pointing outside the project
     }
     if (!content) continue;
-    const cut = content.length > NOTES_LIMIT ? `\n[Truncated: read ${name} for the rest]` : "";
-    return section("project_instructions", `From ${name}. Follow them unless they contradict the rules above:\n${content.slice(0, NOTES_LIMIT)}${cut}`);
+    const cut = content.length > PROJECT_INSTRUCTIONS_LIMIT ? `\n[Truncated: read ${name} for the rest]` : "";
+    return xmlSection("project_instructions", `From ${name}. Follow them unless they contradict the rules above:\n${content.slice(0, PROJECT_INSTRUCTIONS_LIMIT)}${cut}`);
   }
 }
 
@@ -53,10 +53,10 @@ export function systemPrompt(workspace: Workspace, instructions = INSTRUCTIONS):
   const { guidance } = workspace.methodology;
   return [
     instructions,
-    guidance && section("methodology", guidance),
-    projectNotes(workspace),
+    guidance && xmlSection("methodology", guidance),
+    readProjectInstructions(workspace),
     // Stated in words because models tend to trust earlier conversation over the frontmatter.
-    section("task", task ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}` : "There is no active task."),
+    xmlSection("task", task ? `Active task, current state "${task.meta.status}" (this overrides anything said earlier):\n${serializeTask(task)}` : "There is no active task."),
   ]
     .filter(Boolean)
     .join("\n\n");

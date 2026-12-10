@@ -4,12 +4,12 @@ import type { SessionEntry, SessionStore } from "../../ports/session-store.ts";
 
 /** With a store, what it already holds is loaded, to continue it. */
 export class Session {
-  /** Everything said. What the model receives is `context()`. */
+  /** Everything said. What the model receives is `messagesForModel()`. */
   readonly messages: Message[] = [];
   /** Summary standing in for the first `from` messages. */
   compaction: { summary: string; from: number } | undefined;
-  /** Uncommitted changes the session left, by file. */
-  left: Record<string, string> = {};
+  /** Files the session changed and has not committed, with a hash of each. */
+  uncommittedFiles: Record<string, string> = {};
   private readonly store: SessionStore | undefined;
 
   constructor(store?: SessionStore) {
@@ -20,7 +20,7 @@ export class Session {
         continue;
       }
       if (entry.type === "pending") {
-        this.left = entry.files;
+        this.uncommittedFiles = entry.files;
         continue;
       }
       const { message } = entry;
@@ -30,24 +30,29 @@ export class Session {
     }
   }
 
-  add(message: Message, record = true): void {
-    if (record) this.messages.push(message);
+  addMessage(message: Message): void {
+    this.messages.push(message);
     this.store?.append({ type: "message", message });
   }
 
-  compact(summary: string, from: number): void {
+  /** Kept on disk for the record, but never sent back to the model. */
+  saveFailedReply(message: Message): void {
+    this.store?.append({ type: "message", message });
+  }
+
+  saveSummary(summary: string, from: number): void {
     this.compaction = { summary, from };
     this.store?.append({ type: "compaction", summary, from });
   }
 
-  leave(files: Record<string, string>): void {
-    if (JSON.stringify(files) === JSON.stringify(this.left)) return;
-    this.left = files;
+  saveUncommittedFiles(files: Record<string, string>): void {
+    if (JSON.stringify(files) === JSON.stringify(this.uncommittedFiles)) return;
+    this.uncommittedFiles = files;
     this.store?.append({ type: "pending", files });
   }
 
   /** Spent on the replies kept in the conversation. */
-  usage(): { tokens: number; cost: number } {
+  totalUsage(): { tokens: number; cost: number } {
     const total = { tokens: 0, cost: 0 };
     for (const message of this.messages) {
       if (message.role !== "assistant") continue;
@@ -57,20 +62,22 @@ export class Session {
     return total;
   }
 
-  context(): Message[] {
+  messagesForModel(): Message[] {
     if (!this.compaction) return this.messages;
     const { summary, from } = this.compaction;
     // Thinking is tied to the history it was produced with, which is no longer sent.
-    const recent = this.messages.slice(from).map((m) => (m.role === "assistant" ? { ...m, content: m.content.filter((block) => block.type !== "thinking") } : m));
-    return [notice(`Summary of the earlier conversation:\n${summary}`), ...recent];
+    const recent = this.messages.slice(from).map((message) =>
+      message.role === "assistant" ? { ...message, content: message.content.filter((block) => block.type !== "thinking") } : message,
+    );
+    return [harnessMessage(`Summary of the earlier conversation:\n${summary}`), ...recent];
   }
 }
 
 /** Tells the model about something the user did through a command, which it otherwise cannot see. */
-export function notice(text: string): Message {
+export function harnessMessage(text: string): Message {
   return { role: "user", content: `[Weldon] ${text}`, timestamp: Date.now() };
 }
 
-export function approvalNotice(taskId: string, outcome: string): Message {
-  return notice(`The user ran /approve on ${taskId}. ${outcome}`);
+export function approvalMessage(taskId: string, outcome: string): Message {
+  return harnessMessage(`The user ran /approve on ${taskId}. ${outcome}`);
 }

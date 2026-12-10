@@ -17,9 +17,9 @@ export interface Conversation {
   sessionId: string;
   activeTaskId?: string;
   /** Number of user messages in this session. */
-  turn?: number;
+  turnNumber?: number;
   /** Turn in which each question was asked. */
-  asked?: Map<string, number>;
+  questionTurns?: Map<string, number>;
 }
 
 /** Everything a session works with. Take only the parts you need. */

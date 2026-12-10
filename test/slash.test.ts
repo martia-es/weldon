@@ -32,7 +32,7 @@ function setup(answers: string[] = []) {
   };
   const context = (): CommandContext => ({
     flow: { workspace, ui: menus, by: "tester", turn: async () => false, checks: async () => [] },
-    session: { add: (message) => noted.push(message) },
+    session: { addMessage: (message) => noted.push(message) },
     model,
     task: workspace.activeTaskId ? workspace.registry.load(workspace.activeTaskId) : undefined,
     details: () => "steps",

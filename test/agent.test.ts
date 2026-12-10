@@ -103,5 +103,5 @@ test("the model receives the project conventions, and usage is added up", async 
   await run();
   assert.match(system, /From AGENTS\.md/);
   assert.doesNotMatch(system, /Use tabs/);
-  assert.ok(session.usage().tokens > 0);
+  assert.ok(session.totalUsage().tokens > 0);
 });

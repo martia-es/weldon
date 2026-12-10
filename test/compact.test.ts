@@ -28,7 +28,7 @@ test("a long conversation is summarized for the model and kept whole on disk", a
   const provider = { ...piProvider(models, faux.getModel()), contextWindow: 8_000 };
   const path = join(root, "session.jsonl");
   const session = new Session(sessionFile(path));
-  session.add({ role: "user", content: `old request ${"y".repeat(8_000)}`, timestamp: 1 });
+  session.addMessage({ role: "user", content: `old request ${"y".repeat(8_000)}`, timestamp: 1 });
   faux.setResponses([
     fauxAssistantMessage([fauxToolCall("read_file", { path: "big.txt" })], { stopReason: "toolUse" }),
     fauxAssistantMessage("THE SUMMARY"),
@@ -36,14 +36,14 @@ test("a long conversation is summarized for the model and kept whole on disk", a
   ]);
   await runTurn("read it", { provider, workspace: workspaceAt(root), session, signal: new AbortController().signal });
 
-  const sent = session.context();
+  const sent = session.messagesForModel();
   assert.match(String(sent[0]!.content), /THE SUMMARY/);
   assert.doesNotMatch(JSON.stringify(sent), /old request/);
   // The call stays with its result.
   assert.deepEqual(sent.map((m) => m.role), ["user", "assistant", "toolResult", "assistant"]);
 
   const resumed = new Session(sessionFile(path));
-  assert.deepEqual(resumed.context().map((m) => m.role), sent.map((m) => m.role));
+  assert.deepEqual(resumed.messagesForModel().map((m) => m.role), sent.map((m) => m.role));
   assert.match(JSON.stringify(resumed.messages), /old request/);
 });
 

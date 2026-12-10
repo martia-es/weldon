@@ -1,5 +1,5 @@
 // The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
-import { notice, type Session } from "../../../../application/agent/session.ts";
+import { harnessMessage, type Session } from "../../../../application/agent/session.ts";
 import { advance, reject, type FlowDeps } from "../../../../application/flow.ts";
 import { isClosed, type Task } from "../../../../domain/task/task.ts";
 import { block, cancel, reopen, unblock } from "../../../../application/lifecycle.ts";
@@ -11,7 +11,7 @@ import { boardText, taskText } from "../ui/views.ts";
 
 export interface CommandContext {
   flow: FlowDeps;
-  session: Pick<Session, "add">;
+  session: Pick<Session, "addMessage">;
   model: ActiveModel;
   /** The active task when the command was typed. */
   task: Task | undefined;
@@ -59,7 +59,7 @@ const reason = (question: string) => async (menus: Menus) => (await menus.input(
 /** Records a command in the transcript, so the model knows about it. */
 function report({ flow, session }: CommandContext, result: string): void {
   flow.ui.print(result);
-  session.add(notice(`The user ran a command: ${result}`));
+  session.addMessage(harnessMessage(`The user ran a command: ${result}`));
 }
 
 /** In the order the menu and the help show them. */

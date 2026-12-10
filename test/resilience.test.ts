@@ -22,9 +22,9 @@ test("asks the provider to retry passing failures", async () => {
 
 test("a line cut halfway does not lose the session, nor what is written after it", () => {
   const path = join(mkdtempSync(join(tmpdir(), "weldon-")), "s.jsonl");
-  new Session(sessionFile(path)).add({ role: "user", content: "first", timestamp: 1 });
+  new Session(sessionFile(path)).addMessage({ role: "user", content: "first", timestamp: 1 });
   appendFileSync(path, '{"type":"mess');
-  new Session(sessionFile(path)).add({ role: "user", content: "second", timestamp: 2 });
+  new Session(sessionFile(path)).addMessage({ role: "user", content: "second", timestamp: 2 });
   assert.deepEqual(new Session(sessionFile(path)).messages.map((m) => m.content), ["first", "second"]);
 });
 

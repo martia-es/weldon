@@ -25,7 +25,7 @@ export async function repl({ flow, session, model, terminal, log }: ReplDeps): P
     if (hint !== shown) console.log(`\n${styleText("cyan", "Next:")} ${(shown = hint)}`);
     const where = task ? `${task.meta.id} · ${task.meta.status}` : "no task";
     // The provider is left out to fit narrow terminals.
-    const status = `${where} · /help · ${model.name.slice(model.name.indexOf("/") + 1)} · ${spent(session.usage())} · Ctrl+C to exit`;
+    const status = `${where} · /help · ${model.name.slice(model.name.indexOf("/") + 1)} · ${spent(session.totalUsage())} · Ctrl+C to exit`;
     let input = (await terminal.ask({ status, placeholder: placeholder(task), expand: details })).trim();
     if (input === "/" && process.stdin.isTTY) input = await pickCommand(workspace, terminal);
     if (!input) continue;

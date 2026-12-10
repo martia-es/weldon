@@ -8,7 +8,7 @@ import { allowsNetwork, DEFAULT_METHODOLOGY, parseMethodology, serializeMethodol
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox.ts";
-import { allowedTools, runTool } from "../src/application/agent/tools/index.ts";
+import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
 
 function setup() {
@@ -36,7 +36,7 @@ function setup() {
 test("implementation tools exist only while in progress", () => {
   const { registry } = setup();
   const task = registry.load("T-0001");
-  const names = () => allowedTools(task).map((t) => t.name);
+  const names = () => allowedToolDefinitions(task).map((t) => t.name);
   assert.ok(names().includes("bash"));
   for (const status of ["backlog", "definition", "todo", "verify", "done"] as const) {
     task.meta.status = status;

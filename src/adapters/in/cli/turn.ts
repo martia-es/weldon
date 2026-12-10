@@ -7,7 +7,7 @@ import type { FlowUI } from "../../../ports/flow-ui.ts";
 export async function showTurn(message: string, options: Pick<RunOptions, "provider" | "workspace" | "session" | "signal">, log: string[]): Promise<boolean> {
   const answer = reply(log);
   try {
-    return await runTurn(message, { ...options, onText: answer.text, onTool: answer.tool, onToolStart: answer.toolStart });
+    return await runTurn(message, { ...options, onText: answer.text, onToolResult: answer.tool, onToolStart: answer.toolStart });
   } finally {
     answer.finish();
   }
