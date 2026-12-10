@@ -9,11 +9,14 @@ import { parse } from "yaml";
 import type { ActiveModel, ModelProvider } from "../../../ports/model.ts";
 import type { ModelCatalog } from "../../../ports/model-catalog.ts";
 
+/** A passing failure of the provider (overload, rate limit, network) must not lose the turn. */
+const MAX_RETRIES = 3;
+
 export function piProvider(models: Models, model: Model<string>): ModelProvider {
   return {
     contextWindow: model.contextWindow,
     async *stream({ system, messages, tools, signal }) {
-      for await (const event of models.streamSimple(model, { systemPrompt: system, messages, tools }, { signal })) {
+      for await (const event of models.streamSimple(model, { systemPrompt: system, messages, tools }, { signal, maxRetries: MAX_RETRIES })) {
         if (event.type === "text_delta") yield { type: "text", delta: event.delta };
         else if (event.type === "done") yield { type: "done", message: event.message };
         else if (event.type === "error") yield { type: "done", message: event.error };
