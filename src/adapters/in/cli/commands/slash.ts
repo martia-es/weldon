@@ -1,6 +1,6 @@
 // The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
 import { harnessMessage, type Session } from "../../../../application/agent/session.ts";
-import { advance, reject, type FlowDeps } from "../../../../application/flow.ts";
+import { offerNextDecisions, rejectAndAskForFix, type FlowDependencies } from "../../../../application/flow.ts";
 import { isClosed, type Task } from "../../../../domain/task/task.ts";
 import { block, cancel, reopen, unblock } from "../../../../application/lifecycle.ts";
 import { activate, activeTask, type Workspace } from "../../../../application/workspace.ts";
@@ -10,7 +10,7 @@ import type { Menus } from "../ui/terminal.ts";
 import { boardText, taskText } from "../ui/views.ts";
 
 export interface CommandContext {
-  flow: FlowDeps;
+  flow: FlowDependencies;
   session: Pick<Session, "addMessage">;
   model: ActiveModel;
   /** The active task when the command was typed. */
@@ -19,7 +19,7 @@ export interface CommandContext {
   details(): string;
 }
 
-export interface Typed {
+export interface CommandArguments {
   /** First word after the command. */
   argument: string | undefined;
   /** Everything after the command. */
@@ -48,7 +48,7 @@ interface Command {
   offered?(tasks: Tasks): boolean;
   /** What the menu asks after picking it. Undefined when the user dismisses it. */
   ask?(menus: Menus, tasks: Tasks): Promise<string | undefined>;
-  run(context: CommandContext, typed: Typed): Outcome | Promise<Outcome>;
+  run(context: CommandContext, typed: CommandArguments): Outcome | Promise<Outcome>;
 }
 
 const whichTask = (list: "open" | "blocked" | "closed") => (menus: Menus, tasks: Tasks) =>
@@ -57,7 +57,7 @@ const whichTask = (list: "open" | "blocked" | "closed") => (menus: Menus, tasks:
 const reason = (question: string) => async (menus: Menus) => (await menus.input(question))?.trim();
 
 /** Records a command in the transcript, so the model knows about it. */
-function report({ flow, session }: CommandContext, result: string): void {
+function reportToModel({ flow, session }: CommandContext, result: string): void {
   flow.ui.print(result);
   session.addMessage(harnessMessage(`The user ran a command: ${result}`));
 }
@@ -69,7 +69,7 @@ const COMMANDS: Command[] = [
     summary: "review and decide on the current task",
     offered: ({ active }) => !active?.meta.blocked && ["definition", "todo", "verify"].includes(active?.meta.status ?? ""),
     // Brings back a menu that was dismissed.
-    run: ({ flow }) => advance(flow),
+    run: ({ flow }) => offerNextDecisions(flow),
   },
   {
     name: "/reject",
@@ -79,7 +79,7 @@ const COMMANDS: Command[] = [
     ask: reason("What is wrong?"),
     async run({ flow, task }, { text }) {
       if (task?.meta.status !== "verify" || !text) return flow.ui.print("Usage, with a task in verify: /reject <reason>");
-      if (await reject(flow, task.meta.id, text)) await advance(flow);
+      if (await rejectAndAskForFix(flow, task.meta.id, text)) await offerNextDecisions(flow);
     },
   },
   {
@@ -92,7 +92,7 @@ const COMMANDS: Command[] = [
     async run({ flow }, { argument }) {
       activate(flow.workspace, argument ?? "");
       flow.ui.print(taskText(activeTask(flow.workspace)!, flow.workspace.methodology));
-      await advance(flow);
+      await offerNextDecisions(flow);
     },
   },
   {
@@ -105,7 +105,7 @@ const COMMANDS: Command[] = [
       const { flow, task } = context;
       if (!task || !text) return flow.ui.print("Usage, with an open task: /block <reason>");
       const until = await flow.ui.input("What would unblock it?");
-      if (until?.trim()) report(context, block(flow.workspace, task.meta.id, text, until.trim()));
+      if (until?.trim()) reportToModel(context, block(flow.workspace, task.meta.id, text, until.trim()));
     },
   },
   {
@@ -118,9 +118,9 @@ const COMMANDS: Command[] = [
       const { flow, task } = context;
       const id = argument ?? task?.meta.id;
       if (!id) return flow.ui.print("Usage: /unblock <id>");
-      report(context, unblock(flow.workspace, id));
+      reportToModel(context, unblock(flow.workspace, id));
       activate(flow.workspace, id);
-      await advance(flow);
+      await offerNextDecisions(flow);
     },
   },
   {
@@ -132,7 +132,7 @@ const COMMANDS: Command[] = [
     run(context, { text }) {
       const { flow, task } = context;
       if (!task || !text) return flow.ui.print("Usage, with an open task: /cancel <reason>");
-      report(context, cancel(flow.workspace, task.meta.id, text));
+      reportToModel(context, cancel(flow.workspace, task.meta.id, text));
     },
   },
   {
@@ -146,7 +146,7 @@ const COMMANDS: Command[] = [
       if (!argument) return flow.ui.print("Usage: /reopen <id>");
       const why = text.split(/\s+/).slice(1).join(" ") || (await flow.ui.input("Why reopen it?"))?.trim();
       if (!why) return;
-      report(context, reopen(flow.workspace, argument, why));
+      reportToModel(context, reopen(flow.workspace, argument, why));
       activate(flow.workspace, argument);
     },
   },
@@ -164,7 +164,7 @@ const COMMANDS: Command[] = [
       if (!choice) return;
       activate(flow.workspace, choice.id);
       // "approve" brings up the decision; the menu is still the only way to approve.
-      if (choice.action === "approve") await advance(flow);
+      if (choice.action === "approve") await offerNextDecisions(flow);
       return "repeat-hint";
     },
   },
@@ -211,7 +211,7 @@ const usage = ({ name, args }: Command) => (args ? `${name} ${args}` : name);
 /** The commands worth knowing from the start. */
 export const featuredCommands = () => COMMANDS.filter((command) => command.featured).map(usage).join("  ");
 
-const find = (name: string) => COMMANDS.find((command) => command.name === name);
+const findCommand = (name: string) => COMMANDS.find((command) => command.name === name);
 
 function help(): string {
   const list = COMMANDS.map((command) => `  ${usage(command).padEnd(20)}${command.summary}`);
@@ -226,7 +226,7 @@ Esc or Ctrl+C stop a reply. Ctrl+O also expands the steps the agent took.`;
 /** `input` is a trimmed line starting with "/". */
 export async function runCommand(input: string, context: CommandContext): Promise<Outcome> {
   const [name = "", argument] = input.split(/\s+/);
-  const command = find(name);
+  const command = findCommand(name);
   if (!command) return context.flow.ui.print(`Unknown command: ${name}`);
   return command.run(context, { argument, text: input.slice(name.length).trim() });
 }
@@ -242,7 +242,7 @@ export async function pickCommand(workspace: Workspace, menus: Menus): Promise<s
   };
   const offered = COMMANDS.filter((command) => command.offered?.(tasks) ?? true);
   const name = await menus.search("Command", offered.map((c) => ({ value: c.name, label: `${c.name.padEnd(10)}${c.summary}` })));
-  const command = name ? find(name) : undefined;
+  const command = name ? findCommand(name) : undefined;
   if (!command) return "";
   if (!command.ask) return command.name;
   const answer = await command.ask(menus, tasks);

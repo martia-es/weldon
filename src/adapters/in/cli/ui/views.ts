@@ -1,8 +1,8 @@
 // What the board, a task and a diff look like, as plain text with colors. The Ink views share the grouping and the checklist.
 import { styleText } from "node:util";
-import { sections, type Status, type Task } from "../../../../domain/task/task.ts";
+import { parseSections, type Status, type Task } from "../../../../domain/task/task.ts";
 import type { Methodology } from "../../../../domain/workflow/methodology.ts";
-import { unmet } from "../../../../domain/workflow/transitions.ts";
+import { unmetReason } from "../../../../domain/workflow/transitions.ts";
 import { wrap } from "./render.ts";
 
 const label = (name: string) => name.replace(/_/g, " ");
@@ -36,13 +36,13 @@ export function checklist(task: Task, methodology: Methodology): { name: string;
   // Results of checks and acceptance are only known at review.
   return gates
     .filter((condition) => !condition.startsWith("approval:") && condition !== "checks_passed" && condition !== "criteria_checked")
-    .map((condition) => ({ name: label(condition), met: !unmet(condition, task, { methodology }) }));
+    .map((condition) => ({ name: label(condition), met: !unmetReason(condition, task, { methodology }) }));
 }
 
 export function taskText(task: Task, methodology: Methodology): string {
   const { id, title, status, blocked } = task.meta;
   const marks = checklist(task, methodology).map(({ name, met }) => styleText(met ? "green" : "yellow", `${met ? "✔" : "✘"} ${name}`));
-  const body = [...sections(task.body)]
+  const body = [...parseSections(task.body)]
     .filter(([name, content]) => content && name !== "History")
     .map(([name, content]) => `\n${styleText("bold", name)}\n${wrap(content)}`);
   return [

@@ -1,7 +1,7 @@
 import type { Condition, Methodology } from "./methodology.ts";
-import { addHistory, allowedFiles, criteria, definitionHash, isClosed, openQuestions, replaceSection, sections, type Approval, type Status, type Task } from "../task/task.ts";
+import { addHistory, allowedFiles, criteria, definitionHash, isClosed, openQuestions, replaceSection, parseSections, type Approval, type Status, type Task } from "../task/task.ts";
 
-const ALLOWED: Record<Status, Status[]> = {
+const ALLOWED_TRANSITIONS: Record<Status, Status[]> = {
   backlog: ["definition"],
   definition: ["todo"],
   todo: ["in_progress", "definition"],
@@ -11,7 +11,7 @@ const ALLOWED: Record<Status, Status[]> = {
   cancelled: [],
 };
 
-export interface Context {
+export interface TransitionContext {
   methodology: Methodology;
   /** Current code revision. Without it, revision-bound conditions fail. */
   revision?: string;
@@ -25,8 +25,8 @@ function hasApproval(task: Task, kind: Approval["kind"], revision: string | unde
 }
 
 /** Returns why a condition is unmet, or undefined when it passes. */
-export function unmet(condition: Condition, task: Task, context: Context): string | undefined {
-  const section = (name: string) => (sections(task.body).get(name) ? undefined : `Section "${name}" is empty`);
+export function unmetReason(condition: Condition, task: Task, context: TransitionContext): string | undefined {
+  const section = (name: string) => (parseSections(task.body).get(name) ? undefined : `Section "${name}" is empty`);
   switch (condition) {
     case "problem":
       return section("Problem");
@@ -64,17 +64,17 @@ export function unmet(condition: Condition, task: Task, context: Context): strin
   }
 }
 
-export function transition(task: Task, to: Status, context: Context): TransitionResult {
+export function transition(task: Task, to: Status, context: TransitionContext): TransitionResult {
   const from = task.meta.status;
   if (task.meta.blocked) return { ok: false, reasons: [`Task is blocked: ${task.meta.blocked.reason}`] };
-  if (!ALLOWED[from].includes(to)) return { ok: false, reasons: [`Cannot move from ${from} to ${to}`] };
+  if (!ALLOWED_TRANSITIONS[from].includes(to)) return { ok: false, reasons: [`Cannot move from ${from} to ${to}`] };
 
   const gatesFor = (status: Status) =>
     context.methodology.types[task.meta.type]?.gates?.[status] ?? context.methodology.gates[status] ?? [];
   const goingBack = to === "definition" ? from !== "backlog" : from === "verify" && to === "in_progress";
   // The definition may have been edited since it entered To Do, so starting work checks it again.
   const conditions = goingBack ? [] : gatesFor(to === "in_progress" ? "todo" : to);
-  const reasons = conditions.flatMap((c) => unmet(c, task, context) ?? []);
+  const reasons = conditions.flatMap((c) => unmetReason(c, task, context) ?? []);
   if (reasons.length > 0) return { ok: false, reasons };
 
   const approvals =
@@ -89,7 +89,7 @@ export function transition(task: Task, to: Status, context: Context): Transition
 }
 
 /** Only the human interface may call this; it must never be exposed as a model tool. */
-export function approve(task: Task, kind: Approval["kind"], by: string, context: Context): Task {
+export function approve(task: Task, kind: Approval["kind"], by: string, context: TransitionContext): Task {
   const expected: Status = kind === "definition" ? "definition" : "verify";
   if (task.meta.status !== expected) throw new Error(`A ${kind} is approved in ${expected}, not ${task.meta.status}`);
   // Not configurable: an unanswered question must never be approved.
@@ -105,7 +105,7 @@ export function approve(task: Task, kind: Approval["kind"], by: string, context:
 }
 
 /** Approves the definition and tries to move it to todo; the approval stands even if a gate fails. */
-export function approveDefinition(task: Task, by: string, context: Context): { approved: Task; result: TransitionResult } {
+export function approveDefinition(task: Task, by: string, context: TransitionContext): { approved: Task; result: TransitionResult } {
   const approved = approve(task, "definition", by, context);
   return { approved, result: transition(approved, "todo", context) };
 }
@@ -148,7 +148,7 @@ export function reopenTask(task: Task, reason: string, now = new Date()): Task {
     delete meta.pr;
   }
   const previous = delivered && branch ? ` (delivered in ${pr ?? branch})` : "";
-  const criteriaText = sections(task.body).get("Acceptance criteria");
+  const criteriaText = parseSections(task.body).get("Acceptance criteria");
   const body = criteriaText ? replaceSection(task.body, "Acceptance criteria", criteriaText.replace(/- \[[xX]\]/g, "- [ ]")) : task.body;
   return { meta, body: addHistory(body, `${now.toISOString().slice(0, 10)} ${status} → definition, reopened: ${oneLine(reason)}${previous}`) };
 }

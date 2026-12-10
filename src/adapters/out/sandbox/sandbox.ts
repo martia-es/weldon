@@ -6,12 +6,12 @@ import type { RunResult } from "../../../ports/machine.ts";
 
 export const hasSandbox = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
 
-const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+const resolveSymlinks = (path: string) => (existsSync(path) ? realpathSync(path) : path);
 
 function gitDirs(root: string): string[] {
   try {
     const out = execFileSync("git", ["rev-parse", "--git-dir", "--git-common-dir"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
-    return out.toString().trim().split("\n").map((dir) => real(resolve(root, dir)));
+    return out.toString().trim().split("\n").map((dir) => resolveSymlinks(resolve(root, dir)));
   } catch {
     return [];
   }
@@ -19,21 +19,21 @@ function gitDirs(root: string): string[] {
 
 /** Writes are limited to the project and temporary or cache folders. Weldon state, and Git unless committing, stay read-only. Network stays on this machine unless allowed. */
 export function sandboxProfile(root: string, { allowGit = false, allowNetwork = false, readOnly = false, home = homedir() } = {}): string {
-  const base = real(root);
-  const writable = [base, real(tmpdir()), "/private/tmp", "/dev", join(real(home), ".npm"), join(real(home), ".cache")];
-  const locked = [join(base, ".weldon"), join(real(home), ".weldon")];
+  const base = resolveSymlinks(root);
+  const writable = [base, resolveSymlinks(tmpdir()), "/private/tmp", "/dev", join(resolveSymlinks(home), ".npm"), join(resolveSymlinks(home), ".cache")];
+  const readOnlyPaths = [join(base, ".weldon"), join(resolveSymlinks(home), ".weldon")];
   const git = [join(base, ".git"), ...gitDirs(base)];
   // Denied explicitly, because the project may sit inside a writable folder.
-  if (readOnly) locked.push(base);
+  if (readOnly) readOnlyPaths.push(base);
   if (allowGit) writable.push(...git);
-  else locked.push(...git);
+  else readOnlyPaths.push(...git);
   // Renaming the project or a parent folder would move protected paths out of reach of the rules.
-  const pinned = [base];
-  while (dirname(pinned.at(-1)!) !== pinned.at(-1)) pinned.push(dirname(pinned.at(-1)!));
+  const unrenamablePaths = [base];
+  while (dirname(unrenamablePaths.at(-1)!) !== unrenamablePaths.at(-1)) unrenamablePaths.push(dirname(unrenamablePaths.at(-1)!));
   const rule = (kind: string, path: string) => `(${kind} ${JSON.stringify(path)})`;
   // What a command prints reaches the model, so credentials are not readable. Commits may need keys to sign.
   const credentials = [".aws", ".config/gh", ".netrc", ".git-credentials", ...(allowGit ? [] : [".ssh", ".gnupg"])];
-  const secrets = credentials.map((p) => rule("subpath", join(real(home), p))).join(" ");
+  const secrets = credentials.map((p) => rule("subpath", join(resolveSymlinks(home), p))).join(" ");
   const envFiles = String.raw`(regex #"/\.env(\.[^/]*)?$")`;
   // Tests need localhost servers, and some tools talk over sockets of their own. Other sockets, such as Docker's, stay closed.
   const sockets = writable.map((p) => rule("subpath", p)).join(" ");
@@ -49,9 +49,9 @@ export function sandboxProfile(root: string, { allowGit = false, allowNetwork = 
     ...(allowNetwork ? [] : offline),
     "(deny file-write*)",
     `(allow file-write* ${writable.map((p) => rule("subpath", p)).join(" ")})`,
-    `(deny file-write* ${locked.map((p) => rule("subpath", p)).join(" ")} ${pinned.map((p) => rule("literal", p)).join(" ")})`,
+    `(deny file-write* ${readOnlyPaths.map((p) => rule("subpath", p)).join(" ")} ${unrenamablePaths.map((p) => rule("literal", p)).join(" ")})`,
     // Commands do not receive the keys, so they must not read them from disk either.
-    `(deny file-read* ${rule("literal", join(real(home), ".weldon", ".env"))})`,
+    `(deny file-read* ${rule("literal", join(resolveSymlinks(home), ".weldon", ".env"))})`,
     `(deny file-read-data ${secrets} ${envFiles})`,
     // Under another name they would be readable.
     `(deny file-write-unlink ${secrets} ${envFiles})`,

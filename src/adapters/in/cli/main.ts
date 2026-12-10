@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isolation } from "../../out/git/worktree.ts";
+import { createIsolation } from "../../out/git/worktree.ts";
 import { localMachine } from "../../out/local.ts";
 import { loadMethodology } from "../../out/storage/methodology-file.ts";
 import { listSessions, sessionFile } from "../../out/storage/session-files.ts";
@@ -16,14 +16,14 @@ import { activeModel, piCatalog } from "../../out/model/pi-ai.ts";
 import { memtraceSettings, memtraceTelemetry } from "../../out/telemetry/memtrace.ts";
 import { observedRegistry } from "../../../application/telemetry.ts";
 import { Session } from "../../../application/agent/session.ts";
-import { revision, type Workspace } from "../../../application/workspace.ts";
-import type { FlowDeps } from "../../../application/flow.ts";
+import { currentCommit, type Workspace } from "../../../application/workspace.ts";
+import type { FlowDependencies } from "../../../application/flow.ts";
 import { runInit } from "../../../application/init.ts";
 import { runSetup } from "../../../application/setup.ts";
 import { runChecks } from "../../../application/verify.ts";
 import { preexistingChangesOnResume } from "../../../application/preexisting-changes.ts";
 import { chooseSession } from "./commands/resume.ts";
-import { showTurn, untilFinished } from "./turn.ts";
+import { runAndShowTurn, continueWhileStepLimited } from "./turn.ts";
 import { repl } from "./repl.ts";
 import { logo, welcome } from "./ui/banner.ts";
 import { terminalPrompter } from "./ui/prompt.ts";
@@ -75,12 +75,12 @@ const workspace: Workspace = {
   registry: new FileTaskRegistry(root),
   methodology: loadMethodology(root),
   sessionId,
-  baseline: new Set(machine.repository.dirtyFiles(root)),
+  preexistingChanges: new Set(machine.repository.uncommittedFiles(root)),
   confirm,
 };
 const session = new Session(sessionFile(join(sessions, `${sessionId}.jsonl`)));
 // What this session left uncommitted is still its own work.
-if (resume) workspace.baseline = preexistingChangesOnResume(workspace, session.uncommittedFiles);
+if (resume) workspace.preexistingChanges = preexistingChangesOnResume(workspace, session.uncommittedFiles);
 // Back to the unfinished task this session was working on.
 if (resume) workspace.activeTaskId = workspace.registry.list().findLast((t) => t.meta.sessions.includes(sessionId))?.meta.id;
 // Off unless the user's configuration turns it on.
@@ -94,29 +94,29 @@ const terminal = openTerminal(telemetry && (() => telemetry.close()));
 
 const delivery = workspace.methodology.delivery ?? "pr";
 // Without a commit there is nothing to branch from.
-const trees = delivery !== "none" && revision(workspace) ? isolation(workspace, root, delivery) : undefined;
+const isolation = delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
 
 const log: string[] = [];
-const flow: FlowDeps = {
-  trees,
+const flow: FlowDependencies = {
+  isolation,
   workspace,
   ui: terminal,
-  by: userInfo().username,
-  async turn(message) {
+  userName: userInfo().username,
+  async sendToAgent(message) {
     let stopped = false;
     const once = (next: string) =>
       terminal.cancellable(async (signal) => {
-        trees?.sync();
-        const limited = await showTurn(next, { provider: model.provider, workspace, session, signal }, log);
+        isolation?.switchToActiveTaskFolder();
+        const limited = await runAndShowTurn(next, { provider: model.provider, workspace, session, signal }, log);
         stopped = signal.aborted;
         return limited;
       });
-    await untilFinished(message, once, terminal);
+    await continueWhileStepLimited(message, once, terminal);
     return !stopped;
   },
-  checks: (id) =>
+  runChecks: (id) =>
     terminal.cancellable(async (signal) => {
-      trees?.sync();
+      isolation?.switchToActiveTaskFolder();
       const activity = activityLine();
       activity.show("Running checks");
       try {

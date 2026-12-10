@@ -17,7 +17,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set(), turnNumber: 1 };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set(), turnNumber: 1 };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const approveNow = () => approve(registry.load("T-0001"), "definition", "human", { methodology: DEFAULT_METHODOLOGY });
   return { root, registry, workspace, call, approveNow };

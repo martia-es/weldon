@@ -71,7 +71,7 @@ export function serializeTask(task: Task): string {
 }
 
 /** Content of each `## ` section, keyed by title. Headings inside code fences are ignored. */
-export function sections(body: string): Map<string, string> {
+export function parseSections(body: string): Map<string, string> {
   const result = new Map<string, string>();
   let title: string | undefined;
   let fenced = false;
@@ -94,7 +94,7 @@ const OPTION = /^ {2}- option: /;
 
 /** Questions not yet marked as answered. Any other text in the section counts as open. */
 export function openQuestions(body: string): string[] {
-  const section = sections(body).get("Open questions") ?? "";
+  const section = parseSections(body).get("Open questions") ?? "";
   return section
     .split("\n")
     .filter((line) => line.trim() && !/^- \[[xX]\] /.test(line) && !OPTION.test(line))
@@ -103,7 +103,7 @@ export function openQuestions(body: string): string[] {
 
 /** Answers the agent suggested for a question, the recommended one first. */
 export function suggestedAnswers(body: string, question: string): string[] {
-  const lines = (sections(body).get("Open questions") ?? "").split("\n");
+  const lines = (parseSections(body).get("Open questions") ?? "").split("\n");
   const start = lines.indexOf(`- [ ] ${question}`);
   if (start === -1) return [];
   const rest = lines.slice(start + 1);
@@ -113,13 +113,13 @@ export function suggestedAnswers(body: string, question: string): string[] {
 
 export function recordAnswer(body: string, question: string, answer: string): string {
   const line = `- [x] ${question} → ${answer.replace(/\s+/g, " ").trim()}`;
-  const content = (sections(body).get("Open questions") ?? "").replace(`- [ ] ${question}`, () => line);
+  const content = (parseSections(body).get("Open questions") ?? "").replace(`- [ ] ${question}`, () => line);
   return replaceSection(body, "Open questions", content);
 }
 
 /** Paths the task may change: exact files, or folders ending in "/". */
 export function allowedFiles(body: string): string[] {
-  return (sections(body).get("Files") ?? "")
+  return (parseSections(body).get("Files") ?? "")
     .split("\n")
     .map((line) => line.replace(/^\s*- /, "").replace(/`/g, "").trim().replace(/^\.\//, ""))
     .filter(Boolean);
@@ -135,18 +135,18 @@ export function writeScope(task: Task): string[] | undefined {
   return task.meta.type === "investigation" ? [] : undefined;
 }
 
-export function fileAllowed(allowed: string[] | undefined, path: string): boolean {
+export function isFileAllowed(allowed: string[] | undefined, path: string): boolean {
   return allowed === undefined || allowed.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
 }
 
 /** Decisions the agent took on its own, to show them to the human before approval. */
 export function assumptions(body: string): string[] {
-  const section = sections(body).get("Decisions") ?? "";
+  const section = parseSections(body).get("Decisions") ?? "";
   return [...section.matchAll(/^\s*(?:- )?Assumed:\s*(.+)$/gim)].map((m) => m[1]!.trim());
 }
 
 export function criteria(body: string): { text: string; checked: boolean }[] {
-  const section = sections(body).get("Acceptance criteria") ?? "";
+  const section = parseSections(body).get("Acceptance criteria") ?? "";
   return [...section.matchAll(/^\s*- \[([ xX])\] +(.+)$/gm)].map((m) => ({
     checked: m[1] !== " ",
     text: m[2]!.trim(),
@@ -157,7 +157,7 @@ const HASHED_SECTIONS = ["Problem", "Expected outcome", "Scope", "Out of scope",
 
 /** Changes when the agreed definition changes. Ticking a criterion does not count. */
 export function definitionHash(task: Task): string {
-  const all = sections(task.body);
+  const all = parseSections(task.body);
   const content = HASHED_SECTIONS.map((name) => (all.get(name) ?? "").replace(/- \[[xX]\]/g, "- [ ]"));
   // Added only when present, so approvals given before these sections existed stay valid.
   const extra = ["Open questions", "Files"].flatMap((name) => (all.get(name) ? [name, all.get(name)] : []));
@@ -186,7 +186,7 @@ export function addHistory(body: string, entry: string): string {
   return `${lines.join("\n")}\n`;
 }
 
-export function outOfScope(files: string[], allowed: string[]): string {
+export function outOfScopeMessage(files: string[], allowed: string[]): string {
   if (allowed.length === 0) return `Cannot change ${files.join(", ")}: this task lists no files. To change any, return the task to definition and list them in Files.`;
   return `Not in the approved files: ${files.join(", ")}. Approved: ${allowed.join(", ")}. To change them, return the task to definition.`;
 }

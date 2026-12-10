@@ -1,4 +1,4 @@
-import { gitCommit } from "../../commit.ts";
+import { commitSessionChanges } from "../../commit.ts";
 import { bash } from "../../shell.ts";
 import { writeScope } from "../../../domain/task/task.ts";
 import { defineTool, stringType, requiredString, type Tool } from "./tool.ts";
@@ -26,7 +26,7 @@ const commit: Tool = {
   definition: defineTool("git_commit", "Commit the files changed in this session, linked to the active task.", { message: stringType }),
   isAllowedIn: (status) => status === "in_progress",
   execute({ workspace, task, args, signal }) {
-    return gitCommit(workspace, task!, requiredString(args, "message"), signal);
+    return commitSessionChanges(workspace, task!, requiredString(args, "message"), signal);
   },
 };
 

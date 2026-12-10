@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { reply, wrap } from "../src/adapters/in/cli/ui/render.ts";
+import { replyRenderer, wrap } from "../src/adapters/in/cli/ui/render.ts";
 
 test("wraps with a hanging indent", () => {
   assert.equal(wrap("- one two three four", 12), "  - one two\n    three\n    four");
@@ -11,7 +11,7 @@ test("text appears as it arrives, and steps stay collapsed", () => {
   let screen = "";
   const out = { isTTY: false, write: (chunk: string) => ((screen += chunk), true) } as NodeJS.WriteStream;
   const log: string[] = [];
-  const answer = reply(log, out);
+  const answer = replyRenderer(log, out);
   answer.text("I will re");
   assert.match(screen, /I will$/);
   answer.text("ad the **code**.");
@@ -28,7 +28,7 @@ test("text appears as it arrives, and steps stay collapsed", () => {
 test("while a tool runs, the screen says which one", () => {
   let screen = "";
   const out = { isTTY: true, write: (chunk: string) => ((screen += chunk), true) } as NodeJS.WriteStream;
-  const answer = reply([], out);
+  const answer = replyRenderer([], out);
   answer.toolStart("bash", { command: "npm test" });
   assert.match(stripVTControlCharacters(screen), /Running: npm test · 0s · Esc to stop/);
   answer.finish();

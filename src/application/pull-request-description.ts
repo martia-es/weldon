@@ -1,9 +1,9 @@
 // What a pull request says about its task. It is published, so only chosen parts of the task go in, filtered:
 // never commands, their output, the history, the free notes or who approved.
-import { assumptions, criteria, sections, type Task } from "../domain/task/task.ts";
+import { assumptions, criteria, parseSections, type Task } from "../domain/task/task.ts";
 
 /** What this machine knows must not be published. */
-export interface Private {
+export interface SensitiveData {
   /** Project folders: paths inside them are made relative. */
   folders: string[];
   /** Values of keys and tokens in use. */
@@ -40,7 +40,7 @@ function withoutCodeBlocks(text: string): string {
   }).join("\n");
 }
 
-function publishable(text: string, { folders, secrets }: Private, maxLines = 15, maxLength = 1000): string {
+function sanitize(text: string, { folders, secrets }: SensitiveData, maxLines = 15, maxLength = 1000): string {
   let result = withoutCodeBlocks(text);
   for (const secret of secrets) result = result.replaceAll(secret, "[redacted]");
   for (const [pattern, replacement] of SECRETS) result = result.replace(pattern, replacement);
@@ -59,10 +59,10 @@ function checks(task: Task): { revision?: string; results: [string, boolean][] }
   return { revision, results: [...latest] };
 }
 
-export function describePullRequest(task: Task, hidden: Private): { title: string; body: string } {
-  const all = sections(task.body);
-  const clean = (text: string) => publishable(text, hidden);
-  const items = (lines: string[]) => lines.slice(0, 30).map((line) => publishable(line, hidden, 1, 300));
+export function describePullRequest(task: Task, hidden: SensitiveData): { title: string; body: string } {
+  const all = parseSections(task.body);
+  const clean = (text: string) => sanitize(text, hidden);
+  const items = (lines: string[]) => lines.slice(0, 30).map((line) => sanitize(line, hidden, 1, 300));
   const block = (title: string, content: string) => (content ? `## ${title}\n\n${content}` : "");
 
   const asked = ["Problem", "Expected outcome", "Scope", "Out of scope"]
@@ -97,5 +97,5 @@ export function describePullRequest(task: Task, hidden: Private): { title: strin
     `---\nWeldon task ${task.meta.id} (${task.meta.type}).`,
   ].filter(Boolean).join("\n\n");
 
-  return { title: publishable(task.meta.title, hidden, 1, 200), body };
+  return { title: sanitize(task.meta.title, hidden, 1, 200), body };
 }

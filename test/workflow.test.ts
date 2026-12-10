@@ -6,9 +6,9 @@ import { test } from "node:test";
 import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/domain/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import type { Status, Task } from "../src/domain/task/task.ts";
-import { approve, cancelTask, reopenTask, setBlocked, transition, type Context } from "../src/domain/workflow/transitions.ts";
+import { approve, cancelTask, reopenTask, setBlocked, transition, type TransitionContext } from "../src/domain/workflow/transitions.ts";
 
-const context: Context = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
+const context: TransitionContext = { methodology: { ...DEFAULT_METHODOLOGY, checks: { test: "npm test" } }, revision: "abc" };
 
 const newRegistry = () => new FileTaskRegistry(mkdtempSync(join(tmpdir(), "weldon-")));
 

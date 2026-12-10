@@ -15,7 +15,7 @@ export function unblock(workspace: Pick<Workspace, "registry">, id: string): str
 
 export function cancel(workspace: Workspace, id: string, reason: string): string {
   workspace.registry.save(cancelTask(workspace.registry.load(id), reason));
-  const released = workspace.worktrees?.release(id) ?? "";
+  const released = workspace.worktrees?.removeWorktree(id) ?? "";
   if (workspace.activeTaskId === id) workspace.activeTaskId = undefined;
   return `${id} is cancelled${released}`;
 }
@@ -26,15 +26,15 @@ export function reopen(workspace: Pick<Workspace, "registry">, id: string, reaso
 }
 
 /** Whether the session can move on to another task. */
-export function isFree(workspace: Pick<Workspace, "registry" | "activeTaskId">): boolean {
+export function canSwitchTask(workspace: Pick<Workspace, "registry" | "activeTaskId">): boolean {
   if (!workspace.activeTaskId) return true;
   const { status, blocked } = workspace.registry.load(workspace.activeTaskId).meta;
   return !!blocked || status === "done" || status === "cancelled";
 }
 
 export function activateIfFree(workspace: Workspace, id: string): boolean {
-  if (!isFree(workspace)) return false;
+  if (!canSwitchTask(workspace)) return false;
   activate(workspace, id);
-  workspace.worktrees?.sync();
+  workspace.worktrees?.switchToActiveTaskFolder();
   return true;
 }

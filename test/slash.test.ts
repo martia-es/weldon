@@ -12,7 +12,7 @@ import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
 
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
   const printed: string[] = [];
   const noted: unknown[] = [];
   const menus: Menus = {
@@ -31,7 +31,7 @@ function setup(answers: string[] = []) {
     },
   };
   const context = (): CommandContext => ({
-    flow: { workspace, ui: menus, by: "tester", turn: async () => false, checks: async () => [] },
+    flow: { workspace, ui: menus, userName: "tester", sendToAgent: async () => false, runChecks: async () => [] },
     session: { addMessage: (message) => noted.push(message) },
     model,
     task: workspace.activeTaskId ? workspace.registry.load(workspace.activeTaskId) : undefined,

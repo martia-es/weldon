@@ -2,7 +2,7 @@
 import type { Methodology } from "../../../domain/workflow/methodology.ts";
 import { openQuestions, type Task } from "../../../domain/task/task.ts";
 import { approveDefinition } from "../../../domain/workflow/transitions.ts";
-import { readyToApprove } from "../../../application/flow.ts";
+import { isReadyToApprove } from "../../../application/flow.ts";
 
 /** How the work goes, at the top of /help. */
 export const INTRO = `
@@ -41,7 +41,7 @@ export function nextStep(task: Task | undefined, methodology: Methodology, openT
     case "definition": {
       const open = openQuestions(task.body);
       if (open.length > 0) return `${open.length} open question${open.length === 1 ? "" : "s"}. Type /approve to answer from a menu, or just write your answer.`;
-      if (readyToApprove(task, methodology)) return "The definition is ready. Say what to change, or /approve to see the menu again.";
+      if (isReadyToApprove(task, methodology)) return "The definition is ready. Say what to change, or /approve to see the menu again.";
       const { result } = approveDefinition(task, "preview", { methodology });
       return `The definition is incomplete (${result.ok ? "" : result.reasons.join("; ")}). Ask the agent to complete it.`;
     }

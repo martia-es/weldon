@@ -43,7 +43,7 @@ async function traced(captureContent: boolean) {
     shutdown: async () => {},
   };
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
-  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry: new FileTaskRegistry(root), methodology: DEFAULT_METHODOLOGY, sessionId: "s1", preexistingChanges: new Set() };
   workspace.telemetry = await memtraceTelemetry(
     { endpoint: "http://localhost:1", apiKey: "k", captureContent },
     { sessionId: "s1", taskId: () => workspace.activeTaskId },

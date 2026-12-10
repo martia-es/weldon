@@ -73,12 +73,12 @@ function describe(name: string, args: Record<string, unknown>): string {
 }
 
 const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
-let held = false;
+let activityPaused = false;
 
 /** Freezes the activity line while the user is asked something. Returns how to resume it. */
-export function holdActivity(): () => void {
-  held = true;
-  return () => void (held = false);
+export function pauseActivity(): () => void {
+  activityPaused = true;
+  return () => void (activityPaused = false);
 }
 
 /** An animated line saying what is going on and for how long, so work never looks stopped. */
@@ -88,7 +88,7 @@ export function activityLine(out: NodeJS.WriteStream = process.stdout) {
   let since = 0;
   let frame = 0;
   const draw = () => {
-    if (held) return;
+    if (activityPaused) return;
     const seconds = Math.floor((Date.now() - since) / 1000);
     const time = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
     const tail = ` · ${time} · Esc to stop`;
@@ -115,7 +115,7 @@ export function activityLine(out: NodeJS.WriteStream = process.stdout) {
 const MILESTONES = new Set(["create_task", "git_commit"]);
 
 /** One intermediate step, as shown when expanded. */
-function step(name: string, output: string, isError: boolean): string {
+function formatStep(name: string, output: string, isError: boolean): string {
   const lines = output.trim().split("\n");
   const shown = lines.slice(0, 8).map((line) => `    ${line.slice(0, width() - 4)}`);
   if (lines.length > 8) shown.push(`    … ${lines.length - 8} more lines`);
@@ -174,7 +174,7 @@ function typewriter(write: (chunk: string) => void, max = width()) {
 }
 
 /** Shows one reply of the agent as it arrives. Its steps are appended to `log` instead of being shown. */
-export function reply(log: string[] = [], out: NodeJS.WriteStream = process.stdout) {
+export function replyRenderer(log: string[] = [], out: NodeJS.WriteStream = process.stdout) {
   let steps = 0;
   let writing = false;
   const activity = activityLine(out);
@@ -189,7 +189,7 @@ export function reply(log: string[] = [], out: NodeJS.WriteStream = process.stdo
     writing = false;
   };
   // Text followed by a tool call was not the final answer: repaint it gray, if it is still on screen.
-  const demote = () => {
+  const grayOutNarration = () => {
     endText();
     const rows = block.split("\n").length - 1;
     if (out.isTTY && block && rows < (out.rows || 24)) out.write(`\x1b[${rows}A\r\x1b[J${styleText("gray", stripVTControlCharacters(block))}`);
@@ -208,12 +208,12 @@ export function reply(log: string[] = [], out: NodeJS.WriteStream = process.stdo
       words.push(delta);
     },
     toolStart(name: string, args: Record<string, unknown>) {
-      demote();
+      grayOutNarration();
       activity.show(describe(name, args));
     },
     tool(name: string, output: string, isError: boolean) {
-      demote();
-      log.push(step(name, output, isError));
+      grayOutNarration();
+      log.push(formatStep(name, output, isError));
       steps++;
       if (MILESTONES.has(name) && !isError) {
         activity.hide();

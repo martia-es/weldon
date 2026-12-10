@@ -25,7 +25,7 @@ export interface Conversation {
 /** Everything a session works with. Take only the parts you need. */
 export interface Workspace extends Project, Machine, Conversation {
   /** Files already modified when the session started; they are never committed. */
-  baseline: Set<string>;
+  preexistingChanges: Set<string>;
   /** Asks the human. */
   confirm?(question: string): Promise<boolean>;
   worktrees?: Worktrees;
@@ -33,8 +33,8 @@ export interface Workspace extends Project, Machine, Conversation {
 }
 
 /** Commit the work is on. */
-export function revision({ repository, root }: Pick<Workspace, "repository" | "root">): string | undefined {
-  return repository.head(root);
+export function currentCommit({ repository, root }: Pick<Workspace, "repository" | "root">): string | undefined {
+  return repository.headCommit(root);
 }
 
 export function activeTask(workspace: Pick<Workspace, "registry" | "activeTaskId">): Task | undefined {

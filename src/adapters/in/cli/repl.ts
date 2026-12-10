@@ -3,7 +3,7 @@ import { styleText } from "node:util";
 import type { Session } from "../../../application/agent/session.ts";
 import { activeTask } from "../../../application/workspace.ts";
 import { pickCommand, runCommand, type CommandContext } from "./commands/slash.ts";
-import { advance } from "../../../application/flow.ts";
+import { offerNextDecisions } from "../../../application/flow.ts";
 import { nextStep, placeholder, spent } from "./guide.ts";
 import type { Terminal } from "./ui/terminal.ts";
 
@@ -36,7 +36,7 @@ export async function repl({ flow, session, model, terminal, log }: ReplDeps): P
         if (outcome === "repeat-hint") shown = "";
       } else {
         log.length = 0;
-        if (await flow.turn(input)) await advance(flow);
+        if (await flow.sendToAgent(input)) await offerNextDecisions(flow);
       }
     } catch (error) {
       console.error(error instanceof Error ? error.message : error);

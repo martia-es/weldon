@@ -31,7 +31,7 @@ function setup(command: string) {
   registry.save(task);
   const workspace: Workspace = {
     ...localMachine(),
-    root, registry, sessionId: "s1", baseline: new Set(),
+    root, registry, sessionId: "s1", preexistingChanges: new Set(),
     methodology: { ...DEFAULT_METHODOLOGY, checks: { test: command } },
   };
   return { root, git, registry, workspace };

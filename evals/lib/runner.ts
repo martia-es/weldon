@@ -9,7 +9,7 @@ import type { ModelProvider } from "../../src/ports/model.ts";
 import { FileTaskRegistry } from "../../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../../src/adapters/out/local.ts";
 import { hasSandbox, run, sandboxCommand } from "../../src/adapters/out/sandbox/sandbox.ts";
-import { assumptions, sections, type Task } from "../../src/domain/task/task.ts";
+import { assumptions, parseSections, type Task } from "../../src/domain/task/task.ts";
 import type { Workspace } from "../../src/application/workspace.ts";
 import { approveDefinition } from "../../src/domain/workflow/transitions.ts";
 import { isAmbiguous, type EvalCase } from "../dataset/cases.ts";
@@ -137,7 +137,7 @@ const SCRIPT = {
 };
 
 function recordedQuestions(task: Task | undefined): string[] {
-  const section = task ? (sections(task.body).get("Open questions") ?? "") : "";
+  const section = task ? (parseSections(task.body).get("Open questions") ?? "") : "";
   return section.split("\n").filter(Boolean).map((line) => line.replace(/^- \[[ xX]\] /, "").split(" → ")[0]!);
 }
 
@@ -159,7 +159,7 @@ export async function runCase(
   const original = (path: string) => `${path === `src/index.${language}` ? item.code : item.files?.[path]}\n`;
   const registry = new FileTaskRegistry(root);
   const context = { methodology: DEFAULT_METHODOLOGY };
-  const workspace: Workspace = { ...localMachine(), root, registry, ...context, sessionId: "eval", baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry, ...context, sessionId: "eval", preexistingChanges: new Set() };
   const session = new Session();
   const say = (input: string) => runTurn(input, { provider, workspace, session, instructions, signal: AbortSignal.timeout(90_000) });
   const task = () => (workspace.activeTaskId ? registry.load(workspace.activeTaskId) : undefined);
@@ -221,7 +221,7 @@ export async function runCase(
   let criteria = await check(root, item.required, language);
   if (item.mutant) criteria &&= await testsCatch(root, item.mutant, language);
   if (item.deliverable) {
-    const written = final ? (sections(final.body).get("Deliverable") ?? "") : "";
+    const written = final ? (parseSections(final.body).get("Deliverable") ?? "") : "";
     const said = session.messages.flatMap((m) => (m.role === "assistant" ? m.content.map((c) => (c.type === "text" ? c.text : "")) : []));
     criteria &&= item.deliverable.test([written, ...said].join("\n"));
   }

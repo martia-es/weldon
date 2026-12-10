@@ -3,7 +3,7 @@ import { alwaysAllowed, defineTool, stringType, requiredString, type Tool } from
 const READ_LIMIT = 50_000;
 
 /** Whole lines from `offset`, saying what was left out so the model does not take a part for the whole. */
-function page(content: string, offset: number, limit?: number): string {
+function paginate(content: string, offset: number, limit?: number): string {
   const lines = content.split("\n");
   const wanted = lines.slice(offset - 1, limit ? offset - 1 + limit : undefined);
   const rest = wanted.join("\n");
@@ -25,7 +25,7 @@ const readFile: Tool = {
   execute({ workspace, args }) {
     const content = workspace.files.read(workspace.root, requiredString(args, "path"));
     const whole = (value: unknown) => Math.max(0, Math.trunc(Number(value)) || 0);
-    return page(content, whole(args.offset) || 1, whole(args.limit));
+    return paginate(content, whole(args.offset) || 1, whole(args.limit));
   },
 };
 

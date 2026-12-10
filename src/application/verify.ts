@@ -1,8 +1,8 @@
 // Verification and acceptance. Run by the harness for the human; none of this is a model tool.
-import { addHistory, criteria, replaceSection, sections, type Task } from "../domain/task/task.ts";
+import { addHistory, criteria, replaceSection, parseSections, type Task } from "../domain/task/task.ts";
 import { approve, transition, type TransitionResult } from "../domain/workflow/transitions.ts";
 import { allowsNetwork } from "../domain/workflow/methodology.ts";
-import { revision, type Workspace } from "./workspace.ts";
+import { currentCommit, type Workspace } from "./workspace.ts";
 
 export interface CheckResult {
   check: string;
@@ -25,9 +25,9 @@ export async function runChecks(workspace: Workspace, id: string, signal?: Abort
   if (!requiresChecks(workspace, task)) return [];
 
   // Otherwise the evidence would not describe the revision it is recorded against.
-  const dirty = workspace.repository.dirtyFiles(workspace.root).filter((file) => !file.split("/").includes(".weldon"));
+  const dirty = workspace.repository.uncommittedFiles(workspace.root).filter((file) => !file.split("/").includes(".weldon"));
   if (dirty.length > 0) throw new Error(`Commit or stash these changes before verifying: ${dirty.join(", ")}`);
-  const head = revision(workspace);
+  const head = currentCommit(workspace);
   if (!head) throw new Error("Verification needs a Git repository with a commit");
 
   const results: CheckResult[] = [];
@@ -51,7 +51,7 @@ export function taskDiff(workspace: Workspace, task: Task, maxLines = 300): stri
   // What was delivered before a reopening has already been reviewed.
   const commits = task.meta.commits.slice(task.meta.reopened?.commits ?? 0);
   if (commits.length === 0) return "No commits are linked to this task.";
-  const lines = commits.flatMap((hash) => workspace.repository.show(workspace.root, hash).split("\n"));
+  const lines = commits.flatMap((hash) => workspace.repository.commitPatch(workspace.root, hash).split("\n"));
   if (lines.length <= maxLines) return lines.join("\n");
   return `${lines.slice(0, maxLines).join("\n")}\n⚠ ${lines.length - maxLines} more lines are NOT shown above.`;
 }
@@ -62,10 +62,10 @@ export function taskDiff(workspace: Workspace, task: Task, maxLines = 300): stri
  */
 export function acceptResult(workspace: Workspace, id: string, by: string): TransitionResult {
   const task = workspace.registry.load(id);
-  const context = { methodology: workspace.methodology, revision: revision(workspace) };
+  const context = { methodology: workspace.methodology, revision: currentCommit(workspace) };
   let body = task.body;
   if (criteria(body).some((c) => !c.checked)) {
-    body = replaceSection(body, "Acceptance criteria", (sections(body).get("Acceptance criteria") ?? "").replace(/- \[ \]/g, "- [x]"));
+    body = replaceSection(body, "Acceptance criteria", (parseSections(body).get("Acceptance criteria") ?? "").replace(/- \[ \]/g, "- [x]"));
   }
   const result = transition(approve({ ...task, body }, "result", by, context), "done", context);
   if (result.ok) workspace.registry.save(result.task);

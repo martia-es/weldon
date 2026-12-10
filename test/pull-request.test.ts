@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { isolation } from "../src/adapters/out/git/worktree.ts";
+import { createIsolation } from "../src/adapters/out/git/worktree.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { describePullRequest } from "../src/application/pull-request-description.ts";
@@ -14,8 +14,8 @@ import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 const nothing = { folders: [], secrets: [] };
 
-function task(sections: Record<string, string>, meta: Partial<Task["meta"]> = {}): Task {
-  const body = Object.entries(sections).reduce((text, [name, content]) => replaceSection(text, name, content), "");
+function task(parseSections: Record<string, string>, meta: Partial<Task["meta"]> = {}): Task {
+  const body = Object.entries(parseSections).reduce((text, [name, content]) => replaceSection(text, name, content), "");
   return {
     meta: { id: "T-0001", title: "Add version", type: "feature", status: "done", blocked: null, requirements: [], sessions: [], commits: [], verifications: [], approvals: [], created: "2026-01-01", ...meta },
     body,
@@ -116,10 +116,10 @@ test("delivery opens the pull request with that description", async () => {
   chmodSync(join(bin, "gh"), 0o755);
 
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", preexistingChanges: new Set() };
   const created = registry.create("Add version");
-  const trees = isolation(workspace, root, "pr");
-  await trees.isolate(created.meta.id);
+  const trees = createIsolation(workspace, root, "pr");
+  await trees.createWorktree(created.meta.id);
   const saved = registry.load(created.meta.id);
   registry.save({ ...saved, body: replaceSection(saved.body, "Problem", `Broken in ${root}/a.ts`) });
 

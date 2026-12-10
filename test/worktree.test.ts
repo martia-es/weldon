@@ -9,7 +9,7 @@ import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
 import { runTool } from "../src/application/agent/tools/index.ts";
 import type { Workspace } from "../src/application/workspace.ts";
-import { isolation } from "../src/adapters/out/git/worktree.ts";
+import { createIsolation } from "../src/adapters/out/git/worktree.ts";
 
 function setup() {
   const root = join(mkdtempSync(join(tmpdir(), "weldon-")), "app");
@@ -24,7 +24,7 @@ function setup() {
   // Uncommitted work in the project must not matter to the task.
   writeFileSync(join(root, "wip.txt"), "mine");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set(["wip.txt"]) };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", preexistingChanges: new Set(["wip.txt"]) };
   const task = registry.create("Añadir versión");
   workspace.activeTaskId = task.meta.id;
   return { root, git, registry, workspace, id: task.meta.id };
@@ -32,8 +32,8 @@ function setup() {
 
 test("a task is built in its own worktree and its branch survives delivery", async () => {
   const { root, git, registry, workspace, id } = setup();
-  const trees = isolation(workspace, root, "local");
-  await trees.isolate(id);
+  const trees = createIsolation(workspace, root, "local");
+  await trees.createWorktree(id);
   const folder = workspace.root;
   assert.equal(registry.load(id).meta.branch, "weldon/T-0001-anadir-version");
   assert.equal(git(folder, "branch", "--show-current"), "weldon/T-0001-anadir-version");
@@ -53,8 +53,8 @@ test("pushes to the remote, and keeps the worktree when the PR cannot be opened"
   const remote = mkdtempSync(join(tmpdir(), "weldon-remote-"));
   git(remote, "init", "-q", "--bare");
   git(root, "remote", "add", "origin", remote);
-  const trees = isolation(workspace, root, "pr");
-  await trees.isolate(id);
+  const trees = createIsolation(workspace, root, "pr");
+  await trees.createWorktree(id);
   const folder = workspace.root;
   // A local bare repository is not a GitHub one, so `gh` fails after the push.
   assert.match(trees.deliver(id), /Could not publish[\s\S]*kept/);
@@ -64,15 +64,15 @@ test("pushes to the remote, and keeps the worktree when the PR cannot be opened"
 
 test("uncommitted work keeps the worktree", async () => {
   const { root, workspace, id } = setup();
-  const trees = isolation(workspace, root, "local");
-  await trees.isolate(id);
+  const trees = createIsolation(workspace, root, "local");
+  await trees.createWorktree(id);
   writeFileSync(join(workspace.root, "app.txt"), "unfinished");
   assert.match(trees.deliver(id), /Kept/);
 });
 
 test("cancelling removes a clean worktree and keeps the branch", async () => {
   const { root, git, workspace, id } = setup();
-  await isolation(workspace, root, "local").isolate(id);
+  await createIsolation(workspace, root, "local").createWorktree(id);
   const folder = workspace.root;
   await runTool({ ...workspace, confirm: async () => true, root: folder }, "cancel_task", { id, reason: "x" });
   assert.ok(!existsSync(folder));
@@ -81,7 +81,7 @@ test("cancelling removes a clean worktree and keeps the branch", async () => {
 
 test("the agent commits in the worktree under the sandbox, not in the project", async () => {
   const { root, git, registry, workspace, id } = setup();
-  await isolation(workspace, root, "local").isolate(id);
+  await createIsolation(workspace, root, "local").createWorktree(id);
   const task = registry.load(id);
   task.meta.status = "in_progress";
   registry.save(task);
@@ -96,13 +96,13 @@ test("the setup may use the network until the task has commits, and the model's 
   const asked: [string, boolean | undefined][] = [];
   workspace.runner = { run: async ({ action, allowNetwork }) => (asked.push([action, allowNetwork]), { code: 0, output: "" }) };
   workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "npm ci" };
-  const trees = isolation(workspace, root, "local");
-  await trees.isolate(id);
+  const trees = createIsolation(workspace, root, "local");
+  await trees.createWorktree(id);
   trees.deliver(id);
   const task = registry.load(id);
   task.meta.commits.push("abc");
   registry.save(task);
-  await trees.isolate(id);
+  await trees.createWorktree(id);
   task.meta.status = "in_progress";
   registry.save(task);
   await runTool(workspace, "bash", { command: "true", allowNetwork: true });
@@ -111,15 +111,15 @@ test("the setup may use the network until the task has commits, and the model's 
 
 test("what the setup left behind is still not the task's work after a restart", async () => {
   const { root, registry, workspace, id } = setup();
-  const restarted: Workspace = { ...workspace, baseline: new Set() };
+  const restarted: Workspace = { ...workspace, preexistingChanges: new Set() };
   workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "echo x > generated.txt" };
-  await isolation(workspace, root, "local").isolate(id);
+  await createIsolation(workspace, root, "local").createWorktree(id);
   const task = registry.load(id);
   task.meta.status = "in_progress";
   registry.save(task);
 
-  const trees = isolation(restarted, root, "local");
-  trees.sync();
-  assert.deepEqual([...restarted.baseline], ["generated.txt"]);
+  const trees = createIsolation(restarted, root, "local");
+  trees.switchToActiveTaskFolder();
+  assert.deepEqual([...restarted.preexistingChanges], ["generated.txt"]);
   assert.match(trees.deliver(id), /Removed/);
 });

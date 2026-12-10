@@ -4,8 +4,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { advance } from "../src/application/flow.ts";
-import { untilFinished } from "../src/adapters/in/cli/turn.ts";
+import { offerNextDecisions } from "../src/application/flow.ts";
+import { continueWhileStepLimited } from "../src/adapters/in/cli/turn.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 import { FileTaskRegistry } from "../src/adapters/out/storage/task-files.ts";
 import { localMachine } from "../src/adapters/out/local.ts";
@@ -20,7 +20,7 @@ function setup(...answers: string[]) {
   git("add", "-A");
   git("commit", "-qm", "start");
   const registry = new FileTaskRegistry(root);
-  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", baseline: new Set() };
+  const workspace: Workspace = { ...localMachine(), root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s", preexistingChanges: new Set() };
   const task = registry.create("Greet");
   task.meta.status = "definition";
   for (const [title, content] of [["Problem", "p"], ["Expected outcome", "o"], ["Scope", "s"], ["Acceptance criteria", "- [ ] greets"], ["Files", "- app.txt"], ["Verification plan", "v"]] as const) {
@@ -32,7 +32,7 @@ function setup(...answers: string[]) {
   const asked: string[] = [];
   const deps = {
     workspace,
-    by: "me",
+    userName: "me",
     ui: {
       print() {},
       wrap: (text: string) => text,
@@ -40,7 +40,7 @@ function setup(...answers: string[]) {
       input: async () => answers.shift(),
     },
     // Stands in for the agent: commits and asks for verification.
-    async turn(message: string) {
+    async sendToAgent(message: string) {
       messages.push(message);
       writeFileSync(join(root, "app.txt"), `v${messages.length}\n`);
       git("add", "-A");
@@ -51,14 +51,14 @@ function setup(...answers: string[]) {
       registry.save(current);
       return true;
     },
-    checks: async () => [],
+    runChecks: async () => [],
   };
   return { deps, messages, asked, status: () => registry.load(task.meta.id).meta.status };
 }
 
 test("two choices take a ready definition to done, with a rejection on the way", async () => {
   const { deps, messages, status } = setup("build", "reject", "wrong greeting", "accept");
-  await advance(deps);
+  await offerNextDecisions(deps);
   assert.equal(status(), "done");
   assert.equal(messages.length, 2);
   assert.match(messages[1]!, /wrong greeting/);
@@ -66,7 +66,7 @@ test("two choices take a ready definition to done, with a rejection on the way",
 
 test("dismissing the menu changes nothing", async () => {
   const { deps, messages, asked, status } = setup();
-  await advance(deps);
+  await offerNextDecisions(deps);
   assert.equal(status(), "definition");
   assert.deepEqual([messages.length, asked.length], [0, 1]);
 });
@@ -78,7 +78,7 @@ test("questions are answered from the suggested options", async () => {
   deps.workspace.registry.save({ ...task, body });
   assert.deepEqual(openQuestions(body), ["Which language?"]);
   const ui = { ...deps.ui, choose: async <T>(question: string) => (question === "Which language?" ? (1 as T) : undefined) };
-  await advance({ ...deps, ui, turn: async (message) => (messages.push(message), false) });
+  await offerNextDecisions({ ...deps, ui, sendToAgent: async (message) => (messages.push(message), false) });
   assert.match(deps.workspace.registry.load(task.meta.id).body, /- \[x\] Which language\? → English/);
   assert.match(messages[0]!, /English/);
   assert.equal(status(), "definition");
@@ -87,7 +87,7 @@ test("questions are answered from the suggested options", async () => {
 test("a turn stopped by the step limit goes on only if the user says so", async () => {
   const sent: string[] = [];
   const answers = ["continue", "stop"];
-  await untilFinished("go", async (message) => (sent.push(message), true), { choose: async <T>() => answers.shift() as T });
+  await continueWhileStepLimited("go", async (message) => (sent.push(message), true), { choose: async <T>() => answers.shift() as T });
   assert.equal(sent.length, 2);
   assert.match(sent[1]!, /continue/);
 });
@@ -95,8 +95,8 @@ test("a turn stopped by the step limit goes on only if the user says so", async 
 test("a long diff can be read in full before accepting", async () => {
   const { deps, status } = setup("build", "full", "accept");
   const printed: string[] = [];
-  deps.workspace.repository = { ...deps.workspace.repository, show: () => `${"line\n".repeat(400)}the end` };
-  await advance({ ...deps, ui: { ...deps.ui, print: (text: string) => void printed.push(text) } });
+  deps.workspace.repository = { ...deps.workspace.repository, commitPatch: () => `${"line\n".repeat(400)}the end` };
+  await offerNextDecisions({ ...deps, ui: { ...deps.ui, print: (text: string) => void printed.push(text) } });
   assert.equal(status(), "done");
   assert.ok(printed.some((text) => text.includes("NOT shown")));
   assert.ok(printed.some((text) => text.endsWith("the end")));

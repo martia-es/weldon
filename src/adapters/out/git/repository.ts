@@ -8,15 +8,15 @@ const git = (root: string, ...args: string[]) =>
 
 export function gitRepository(runner: CommandRunner): Repository {
   return {
-    top: (root) => git(root, "rev-parse", "--show-toplevel").trim(),
-    head(root) {
+    topFolder: (root) => git(root, "rev-parse", "--show-toplevel").trim(),
+    headCommit(root) {
       try {
         return git(root, "rev-parse", "HEAD").trim();
       } catch {
         return undefined;
       }
     },
-    dirtyFiles(root) {
+    uncommittedFiles(root) {
       try {
         return git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
           .split("\0")
@@ -26,7 +26,7 @@ export function gitRepository(runner: CommandRunner): Repository {
         return [];
       }
     },
-    fingerprints(root, files) {
+    contentHashes(root, files) {
       if (files.length === 0) return {};
       const top = git(root, "rev-parse", "--show-toplevel").trim();
       return Object.fromEntries(
@@ -40,7 +40,7 @@ export function gitRepository(runner: CommandRunner): Repository {
         }),
       );
     },
-    pathFrom: (root, top, file) => relative(realpathSync(root), resolve(top, file)),
+    relativeToRoot: (root, top, file) => relative(realpathSync(root), resolve(top, file)),
     commit(top, files, message, options) {
       git(top, "add", "-A", "--", ...files);
       // Repository hooks can run project code, so the commit is sandboxed too.
@@ -53,6 +53,6 @@ export function gitRepository(runner: CommandRunner): Repository {
         action: "commit",
       });
     },
-    show: (root, hash) => git(root, "show", "--stat", "--patch", "--format=commit %h %s", hash),
+    commitPatch: (root, hash) => git(root, "show", "--stat", "--patch", "--format=commit %h %s", hash),
   };
 }

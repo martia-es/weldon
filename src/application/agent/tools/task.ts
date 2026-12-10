@@ -1,7 +1,7 @@
-import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, isClosed, openQuestions, recordAnswer, replaceSection, sections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../../../domain/task/task.ts";
+import { definitionHash, EDITABLE_SECTIONS, NOTE_SECTIONS, isClosed, openQuestions, recordAnswer, replaceSection, parseSections, STATUSES, TASK_TYPES, type Status, type TaskType } from "../../../domain/task/task.ts";
 import { activateIfFree, block, cancel, reopen, unblock } from "../../lifecycle.ts";
 import { transition } from "../../../domain/workflow/transitions.ts";
-import { revision } from "../../workspace.ts";
+import { currentCommit } from "../../workspace.ts";
 import { alwaysAllowed, defineTool, stringType, requiredString, type Tool } from "./tool.ts";
 
 const createTask: Tool = {
@@ -42,7 +42,7 @@ const askQuestion: Tool = {
   isAllowedIn: (status) => status === "definition",
   execute({ workspace, task, args }) {
     const question = requiredString(args, "question").replace(/\s+/g, " ").trim();
-    const current = sections(task!.body).get("Open questions") ?? "";
+    const current = parseSections(task!.body).get("Open questions") ?? "";
     const options = Array.isArray(args.options) ? args.options.filter((o): o is string => typeof o === "string" && !!o.trim()) : [];
     const suggested = options.slice(0, 4).map((o) => `  - option: ${o.replace(/\s+/g, " ").trim()}`);
     const content = [current, `- [ ] ${question}`, ...suggested].filter(Boolean).join("\n");
@@ -74,7 +74,7 @@ const requestTransition: Tool = {
     if (workspace.worktrees && task.meta.status === "todo" && args.to === "in_progress") {
       throw new Error("Only the user starts building, from the menu (/approve)");
     }
-    const result = transition(task, requiredString(args, "to") as Status, { methodology: workspace.methodology, revision: revision(workspace) });
+    const result = transition(task, requiredString(args, "to") as Status, { methodology: workspace.methodology, revision: currentCommit(workspace) });
     if (!result.ok) throw new Error(result.reasons.join("; "));
     workspace.registry.save(result.task);
     return `${task.meta.id} is now ${result.task.meta.status}`;

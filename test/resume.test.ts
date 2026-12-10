@@ -34,12 +34,12 @@ test("a resumed session still owns the changes it left, unless someone touched t
   const { repository } = localMachine();
   const write = (name: string, text: string) => writeFileSync(join(root, name), text);
   write("human.txt", "mine");
-  const baseline = new Set(repository.dirtyFiles(root));
+  const preexistingChanges = new Set(repository.uncommittedFiles(root));
   write("agent.txt", "done by the agent");
   write("edited.txt", "done by the agent");
 
   const path = join(mkdtempSync(join(tmpdir(), "weldon-")), "s.jsonl");
-  new Session(sessionFile(path)).saveUncommittedFiles(uncommittedSessionFiles({ repository, root, baseline }));
+  new Session(sessionFile(path)).saveUncommittedFiles(uncommittedSessionFiles({ repository, root, preexistingChanges }));
   write("edited.txt", "changed by the human afterwards");
   write("later.txt", "mine");
 

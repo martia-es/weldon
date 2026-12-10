@@ -3,7 +3,7 @@ import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
 import type { FlowUI } from "../../../../ports/flow-ui.ts";
 import type { Option } from "./prompt.ts";
-import { holdActivity, userLine, wrap } from "./render.ts";
+import { pauseActivity, userLine, wrap } from "./render.ts";
 import { colorDiff } from "./views.ts";
 import { mount } from "./ink/mount.ts";
 import { inputView, type InputOptions } from "./ink/input.ts";
@@ -87,7 +87,7 @@ export function openTerminal(beforeExit?: () => Promise<void>): Terminal {
     input: (message) => menu<string>(() => clack.text({ message })),
     search: (message, options) => menu<string>(() => clack.autocomplete<string>({ message, options })),
     async confirm(question) {
-      const resume = holdActivity();
+      const resume = pauseActivity();
       try {
         return (await reader.question(`\n${question} [y/N] `)).trim().toLowerCase() === "y";
       } finally {

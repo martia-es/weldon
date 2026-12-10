@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { ProjectFiles } from "../../../ports/machine.ts";
-import { fileAllowed, outOfScope } from "../../../domain/task/task.ts";
+import { isFileAllowed, outOfScopeMessage } from "../../../domain/task/task.ts";
 
-function inside(root: string, path: string): string {
+function resolveReadablePath(root: string, path: string): string {
   const base = realpathSync(root);
   const full = realpathSync(resolve(base, path));
   if (full !== base && !full.startsWith(base + sep)) throw new Error("Path is outside the project");
@@ -41,7 +41,7 @@ function search(root: string, pattern: string, limit: number): string[] {
 }
 
 /** Resolves a path to be written, rejecting escapes and Weldon or Git state. */
-function writablePath(root: string, path: string): string {
+function resolveWritablePath(root: string, path: string): string {
   const base = realpathSync(root);
   let current = resolve(base, path);
   const missing: string[] = [];
@@ -60,8 +60,8 @@ function writablePath(root: string, path: string): string {
 }
 
 function editFile(root: string, path: string, oldText: string, newText: string, allowed: string[] | undefined): string {
-  const full = writablePath(root, path);
-  if (!fileAllowed(allowed, relative(realpathSync(root), full))) throw new Error(outOfScope([path], allowed!));
+  const full = resolveWritablePath(root, path);
+  if (!isFileAllowed(allowed, relative(realpathSync(root), full))) throw new Error(outOfScopeMessage([path], allowed!));
   if (!oldText) {
     if (existsSync(full)) throw new Error("File exists; provide old_text to change it");
     mkdirSync(dirname(full), { recursive: true });
@@ -76,7 +76,7 @@ function editFile(root: string, path: string, oldText: string, newText: string, 
 }
 
 export const diskFiles: ProjectFiles = {
-  read: (root, path) => readFileSync(inside(root, path), "utf8"),
+  read: (root, path) => readFileSync(resolveReadablePath(root, path), "utf8"),
   list: (root) => projectFiles(root).map((path) => relative(root, path)),
   search,
   edit: editFile,

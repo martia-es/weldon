@@ -26,7 +26,7 @@ function setup() {
   const workspace: Workspace = {
     ...localMachine(),
     root, registry, methodology: DEFAULT_METHODOLOGY, sessionId: "s1", activeTaskId: task.meta.id,
-    baseline: new Set(localMachine().repository.dirtyFiles(root)),
+    preexistingChanges: new Set(localMachine().repository.uncommittedFiles(root)),
   };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const edit = (path: string, new_text: string, old_text = "") => call("edit_file", { path, old_text, new_text });
