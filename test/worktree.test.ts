@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { createIsolation } from "../src/adapters/out/git/worktree.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { runTool } from "../src/application/agent/tools/tool-registry.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -26,7 +26,7 @@ function setup() {
   writeFileSync(join(root, "wip.txt"), "mine");
   const registry = new FileTaskRegistry(root);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     methodology: DEFAULT_METHODOLOGY,

@@ -6,8 +6,8 @@ import { createProvider, type Model, type Models } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { parse } from "yaml";
-import type { ActiveModel, ModelProvider } from "../../../application/models/language-model.ts";
-import type { ModelCatalog } from "../../../application/models/model-catalog.ts";
+import type { ActiveModel, ModelProvider } from "../../../ports/language-model.ts";
+import type { ModelCatalog } from "../../../ports/model-catalog.ts";
 
 /** A passing failure of the provider (overload, rate limit, network) must not lose the turn. */
 const MAX_RETRIES = 3;

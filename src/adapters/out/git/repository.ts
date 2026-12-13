@@ -1,5 +1,5 @@
-import type { CommandExecutor } from "../../../application/commands/command-executor.ts";
-import type { GitRepository } from "../../../application/git/git-repository.ts";
+import type { GitRepository } from "../../../ports/git-repository.ts";
+import type { CommandExecutor } from "../../../ports/process-executor.ts";
 import { createCommit } from "./create-commit.ts";
 import { getCommitDiff } from "./get-commit-diff.ts";
 import { getCurrentCommit } from "./get-current-commit.ts";

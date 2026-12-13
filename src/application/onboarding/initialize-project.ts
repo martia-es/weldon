@@ -8,8 +8,8 @@ import {
   parseMethodology,
   serializeMethodology,
 } from "../../domain/workflow/methodology.ts";
-import type { ProjectSetup } from "./project-setup.ts";
-import type { SetupPrompter } from "./setup-prompter.ts";
+import type { ProjectSetup } from "../../ports/project-setup.ts";
+import type { SetupPrompter } from "../../ports/setup-prompter.ts";
 
 // Only these can be turned off. Without a file list any file may be edited, and without
 // approvals the agent could move its own work to Done.

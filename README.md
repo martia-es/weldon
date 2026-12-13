@@ -149,14 +149,13 @@ memtrace:
   enabled: true
   endpoint: http://localhost:8080/api/v1/ingest  # default
   api_key_env: MEMTRACE_API_KEY                  # default
-  capture_content: false                         # default
 ```
 
 and the API key of your MemTrace experiment to `~/.weldon/.env` as `MEMTRACE_API_KEY=...`. A project cannot turn this on or change where data goes.
 
 Each message you send is a trace with its model calls (tokens and estimated cost) and tools. Checks and task changes are reported too. Everything carries the session and task IDs, and the commit of the folder Weldon started in.
 
-Messages, code, tool arguments, outputs and error texts are sent only with `capture_content: true`. The MemTrace SDK masks secrets it recognizes, which can miss some.
+Messages, code, tool arguments, outputs and error texts are sent only if you add `MEMTRACE_CAPTURE_CONTENT=true` to `~/.weldon/.env`. The MemTrace SDK masks secrets it recognizes, which can miss some.
 
 A methodology file replaces the default one, so keep all the gates:
 
@@ -201,7 +200,7 @@ Results are written to `evals/results/`, which is not versioned.
 | --- | --- |
 | `src/domain/task/` | Task format. |
 | `src/domain/workflow/` | Gates and state changes. |
-| `src/application/` | Interfaces for tasks, sessions, model, files, Git, commands and the user. |
+| `src/ports/` | Interfaces for tasks, sessions, model, files, Git, process execution and the user. |
 | `src/application/` | Approval flow, commits, checks, and the setup and init wizards. |
 | `src/application/agent/agent-loop.ts` | Agent loop and instructions. |
 | `src/application/agent/tools/` | Tools offered to the model, by task state. |
@@ -212,7 +211,8 @@ Results are written to `evals/results/`, which is not versioned.
 | `src/adapters/in/cli/main.ts` | Entry point: subcommands and wiring. |
 | `src/adapters/in/cli/conversation.ts` | Line interface loop. |
 | `src/adapters/in/cli/conversation-guide.ts` | Help and next-step texts. |
-| `src/adapters/in/cli/commands/` | The `/` commands and `--resume`. |
+| `src/adapters/in/cli/user-commands/` | The `/` commands used during a conversation. |
+| `src/adapters/in/cli/resume-session.ts` | Selects a session when starting with `--resume`. |
 | `src/adapters/in/cli/ui/` | Terminal input and output. |
 | `evals/` | Dataset, runner and optimizer. |
 | `test/` | Tests. |

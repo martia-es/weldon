@@ -94,5 +94,3 @@ export function sandboxCommand(
 ): string[] {
   return ["/usr/bin/sandbox-exec", "-p", sandboxProfile(root, options), ...argv];
 }
-
-export { commandEnv, run } from "./run-process.ts";

@@ -9,12 +9,12 @@ Esta guía está pensada para leer el código con el editor abierto, siguiendo u
 Weldon separa el significado de las cosas de los detalles para hacerlas funcionar:
 
 - **`domain/`**: qué es una tarea, qué estados tiene y qué reglas permiten pasar de uno a otro. No necesita saber cómo se guardan los archivos ni cómo se muestra la terminal.
-- **Contratos junto a cada área de `application/`**: interfaces. Por ejemplo, qué operaciones debe ofrecer un repositorio Git o un proveedor de modelos. Son interfaces, no las implementaciones reales.
+- **`ports/`**: contratos o interfaces. Por ejemplo, qué operaciones debe ofrecer un repositorio Git o un proveedor de modelos. Son interfaces, no las implementaciones reales.
 - **`application/`**: organiza los casos de uso: conversar con el modelo, ejecutar herramientas, verificar una tarea o pedir una decisión.
 - **`adapters/`**: conecta esos contratos con cosas concretas: terminal, disco, Git, modelo, sandbox y telemetría.
 - **`main.ts`**: crea las piezas y las conecta. Se suele llamar *composition root*.
 
-Una buena forma de seguir una llamada es: **interfaz y uso en `application` → implementación en `adapters`**. Cuando veas `workspace`, piensa en la información y servicios compartidos por la conversación y la tarea activa.
+Una buena forma de seguir una llamada es: **uso en `application` → interfaz en `ports` → implementación en `adapters`**. Cuando veas `workspace`, piensa en la información y servicios compartidos por la conversación y la tarea activa.
 
 ## Primera vuelta: una petición de principio a fin
 
@@ -33,10 +33,10 @@ flowchart TD
 ```
 
 1. Abre [`main.ts`](../src/main.ts) **por abajo**. `main` decide si ejecuta un subcomando o inicia una conversación; `startConversation` abre modelo, sesión, espacio de trabajo y terminal. `openWorkspace` reúne los servicios y recupera la tarea al reanudar; `enableTelemetry` activa telemetría si está configurada; `createFlow` conecta la interfaz, el agente, las comprobaciones y el aislamiento. Vuelve a este archivo cuando no sepas de dónde sale una dependencia.
-2. Sigue a [`conversation.ts`](../src/adapters/in/cli/conversation.ts). `repl` mantiene la conversación; `handleInput` distingue comandos de mensajes; `showNextStep` y `statusLine` preparan la información visible. Un comando va a [`slash-commands.ts`](../src/adapters/in/cli/commands/slash-commands.ts): lee la lista `COMMANDS` y después `runCommand` para ver cómo se ejecuta cada entrada.
+2. Sigue a [`conversation.ts`](../src/adapters/in/cli/conversation.ts). `repl` mantiene la conversación; `handleInput` distingue comandos de mensajes; `showNextStep` y `statusLine` preparan la información visible. Un comando va a [`slash-commands.ts`](../src/adapters/in/cli/user-commands/slash-commands.ts): lee la lista `COMMANDS` y después `runCommand` para ver cómo se ejecuta cada entrada.
 3. Un mensaje normal llega a `sendToAgent` en [`conversation.ts`](../src/adapters/in/cli/conversation.ts). `runAndShowTurn` conecta el turno con su presentación; `continueWhileStepLimited` ofrece continuar si se agotan los pasos.
 4. Abre [`agent-loop.ts`](../src/application/agent/agent-loop.ts). `runTurn` envuelve el turno y su telemetría; `runAgentLoop` repite llamadas al modelo; `requestReply` construye la petición, compacta si hace falta y guarda la respuesta; `runToolCall` ejecuta cada herramienta y guarda su resultado; `textShownToUser` extrae el texto para la traza. Lee el bucle antes de entrar en cada detalle.
-5. En [`tool-registry.ts`](../src/application/agent/tools/tool-registry.ts), `allowedToolDefinitions` decide qué descripciones recibe el modelo y `runTool` vuelve a comprobar permisos al ejecutar. Cada herramienta tiene su archivo en las carpetas `files/`, `tasks/`, `commands/` y `git/`, descritas más abajo.
+5. En [`tool-registry.ts`](../src/application/agent/tools/tool-registry.ts), `allowedToolDefinitions` decide qué descripciones recibe el modelo y `runTool` vuelve a comprobar permisos al ejecutar. Cada herramienta tiene su archivo en las carpetas `files/`, `tasks/`, `processes/` y `git/`, descritas más abajo.
 6. Cuando termina el turno, sigue [`task-decisions.ts`](../src/application/workflow/task-decisions.ts): `offerNextDecisions` repite decisiones pendientes y `offerDecision` despacha según el estado. De ahí se salta a `decisions/approve-definition.ts`, `start-implementation.ts` o `review-result.ts`.
 
 **Ejercicio:** sigue una llamada a `edit_file`: desde `runToolCall`, pasa por `runTool`, encuentra la herramienta en `files/edit-file.ts` y sigue el contrato de archivos hasta `adapters/out/files/local-project-files.ts`. Después compara ese permiso con la comprobación al hacer commit.
@@ -67,7 +67,7 @@ Lee estos archivos juntos, antes de profundizar en los menús:
 - [`session.ts`](../src/application/agent/session.ts): la clase `Session` mantiene mensajes y entradas de sesión. Lee su constructor, `addMessage`, `saveFailedReply`, `saveSummary`, `saveUncommittedFiles`, `totalUsage` y `messagesForModel`. `harnessMessage` y `approvalMessage` generan avisos para el modelo.
 - [`compact-session.ts`](../src/application/agent/compact-session.ts): `estimateTokens` estima tamaño; `findRecentStart` decide qué conservar; `toTranscriptLine` transforma mensajes antiguos; `compactIfNeeded` pide y guarda el resumen cuando toca.
 - [`tool.ts`](../src/application/agent/tools/tool.ts): define `Tool`, la forma de una llamada y `defineTool`; `requiredString` valida argumentos de texto. Cada herramienta combina descripción, condición de disponibilidad y ejecución.
-- [`language-model.ts`](../src/application/models/language-model.ts) define el contrato de streaming; [`pi-ai.ts`](../src/adapters/out/models/pi-ai.ts) lo implementa. Empieza por `piProvider`, luego `loadModels` y `loadProvider`; `activeModel` permite consultar y cambiar el modelo; `piCatalog` sirve al asistente de configuración. `testModel` comprueba una elección.
+- [`language-model.ts`](../src/ports/language-model.ts) define el contrato de streaming; [`pi-ai.ts`](../src/adapters/out/models/pi-ai.ts) lo implementa. Empieza por `piProvider`, luego `loadModels` y `loadProvider`; `activeModel` permite consultar y cambiar el modelo; `piCatalog` sirve al asistente de configuración. `testModel` comprueba una elección.
 
 ## Quinta vuelta: archivos, Git y aislamiento
 
@@ -78,8 +78,8 @@ Lee estos archivos juntos, antes de profundizar en los menús:
 - [`worktree.ts`](../src/adapters/out/git/worktree.ts): `createIsolation` conecta las operaciones de disco y Git con los flujos de aplicación. [`start-task-worktree.ts`](../src/application/git/start-task-worktree.ts) decide cómo preparar la rama y el worktree; [`deliver-task.ts`](../src/application/git/deliver-task.ts) coordina la entrega y conserva el worktree si falla la publicación.
 - [`describe-pull-request.ts`](../src/application/git/describe-pull-request.ts): `describePullRequest` compone el texto; `sanitize`, `withoutCodeBlocks` y las funciones auxiliares filtran información y formatean secciones.
 - [`pull-request.ts`](../src/adapters/out/git/pull-request.ts): `remoteOf` consulta el remoto y `openPullRequest` realiza la entrega mediante Git y `gh`.
-- [`run-agent-command.ts`](../src/application/commands/run-agent-command.ts): `bash` aplica las reglas de ejecución de comandos de la aplicación. [`execute-command.ts`](../src/adapters/out/commands/execute-command.ts) conecta el puerto con el sandbox. En [`sandbox.ts`](../src/adapters/out/commands/sandbox.ts), lee `sandboxProfile` y `sandboxCommand`: construyen restricciones. `commandEnv` y `run` están en `run-process.ts` y gestionan el entorno, el proceso, el timeout y la cancelación. `hasSandbox`, `resolveSymlinks` y `gitDirs` ayudan a preparar ese entorno.
-- [`local.ts`](../src/adapters/out/local.ts): `localMachine` agrupa las implementaciones locales de archivos, Git y ejecución.
+- [`run-agent-process.ts`](../src/application/process-execution/run-agent-process.ts): `bash` aplica las reglas de ejecución de comandos de la aplicación. En [`sandbox-profile.ts`](../src/adapters/out/sandbox/sandbox-profile.ts), lee `sandboxProfile` y `sandboxCommand`: construyen las restricciones. [`sandboxed-runner.ts`](../src/adapters/out/sandbox/sandboxed-runner.ts) conecta el puerto con el sandbox (`sandboxedRunner`) y lanza el proceso (`run`, `commandEnv`) con timeout y cancelación.
+- [`environment.ts`](../src/adapters/out/environment.ts): `createEnvironment` agrupa lo que el agente usa en esta máquina: comandos (dentro del sandbox), Git (que ejecuta sus comandos por el mismo runner) y archivos (directos a disco, fuera del sandbox).
 
 ## Sexta vuelta: persistencia, configuración y telemetría
 
@@ -98,8 +98,8 @@ Lee estos archivos juntos, antes de profundizar en los menús:
 Vuelve al adaptador de entrada cuando ya entiendas el flujo de aplicación:
 
 - [`conversation-guide.ts`](../src/adapters/in/cli/conversation-guide.ts): `placeholder` y `nextStep` calculan ayudas según el estado; `spent` formatea consumo.
-- [`resume-session.ts`](../src/adapters/in/cli/commands/resume-session.ts): `chooseSession` elige qué conversación reanudar.
-- [`slash-commands.ts`](../src/adapters/in/cli/commands/slash-commands.ts): además de `COMMANDS`, revisa `runCommand`, `findCommand`, `help`, `featuredCommands` y `pickCommand`; cada entrada contiene su propia acción.
+- [`resume-session.ts`](../src/adapters/in/cli/resume-session.ts): `chooseSession` elige qué conversación reanudar.
+- [`slash-commands.ts`](../src/adapters/in/cli/user-commands/slash-commands.ts): además de `COMMANDS`, revisa `runCommand`, `findCommand`, `help`, `featuredCommands` y `pickCommand`; cada entrada contiene su propia acción.
 - [`terminal.ts`](../src/adapters/in/cli/ui/terminal.ts): `openTerminal` compone lectura, menús, confirmaciones, cancelación y cierre. Las funciones internas implementan la interfaz que usa la aplicación.
 - [`setup-prompts.ts`](../src/adapters/in/cli/ui/setup-prompts.ts): `terminalPrompter` adapta preguntas de configuración a la biblioteca de prompts; `answered` trata las respuestas canceladas.
 - [`render-conversation.ts`](../src/adapters/in/cli/ui/render-conversation.ts): formato de texto, historial, actividad y streaming. Empieza por `replyRenderer`, sigue `typewriter` y `activityLine`, y consulta `format`, `wrap` y `history` para la presentación.
@@ -109,20 +109,24 @@ Vuelve al adaptador de entrada cuando ya entiendas el flujo de aplicación:
 
 ## Los contratos: dónde mirar si una llamada parece desaparecer
 
-Los contratos situados en las áreas de [`src/application/`](../src/application/) definen tipos e interfaces, así que muchas veces no contienen un cuerpo ejecutable:
+Los contratos de [`src/ports/`](../src/ports/) definen tipos e interfaces, así que muchas veces no contienen un cuerpo ejecutable:
 
 | Archivo | Qué contrato describe | Implementación o uso principal |
 |---|---|---|
-| [model.ts](../src/application/models/language-model.ts) | Proveedor y modelo activo | `adapters/out/model/pi-ai.ts` |
-| [model-catalog.ts](../src/application/models/model-catalog.ts) | Catálogo y prueba de modelos | `pi-ai.ts`, onboarding |
-| [project-services.ts](../src/application/workflow/project-services.ts) | Reúne servicios de archivos, Git y comandos | contratos de cada capacidad |
-| [task-registry.ts](../src/application/tasks/task-repository.ts) | Almacén de tareas | `storage/task-files.ts` |
-| [session-store.ts](../src/application/sessions/session-repository.ts) | Almacén y resumen de sesiones | `storage/session-files.ts` |
-| [flow-ui.ts](../src/application/user-interface/task-decision-ui.ts) | Operaciones de interfaz del flujo | `ui/terminal.ts` |
-| [prompter.ts](../src/application/onboarding/setup-prompter.ts) | Preguntas del asistente de configuración | `ui/prompt.ts` |
-| [project-setup.ts](../src/application/onboarding/project-setup.ts) | Operaciones de inicialización del proyecto | `storage/project-setup.ts` |
-| [user-settings.ts](../src/application/onboarding/user-settings.ts) | Ajustes y credenciales personales | `storage/user-settings.ts` |
-| [telemetry.ts](../src/application/telemetry/telemetry.ts) | Trazas y resultados observados | `telemetry/memtrace.ts` |
+| [model.ts](../src/ports/language-model.ts) | Proveedor y modelo activo | `adapters/out/model/pi-ai.ts` |
+| [model-catalog.ts](../src/ports/model-catalog.ts) | Catálogo y prueba de modelos | `pi-ai.ts`, onboarding |
+| [project-files.ts](../src/ports/project-files.ts) | Lectura, búsqueda y edición del proyecto | `adapters/out/files/local-project-files.ts` |
+| [process-executor.ts](../src/ports/process-executor.ts) | Ejecución de procesos y restricciones | `adapters/out/sandbox/sandboxed-runner.ts` |
+| [git-repository.ts](../src/ports/git-repository.ts) | Operaciones sobre el repositorio Git | `adapters/out/git/repository.ts` |
+| [task-worktrees.ts](../src/ports/task-worktrees.ts) | Aislamiento y entrega de tareas | `adapters/out/git/worktree.ts` |
+| [environment.ts](../src/application/workflow/environment.ts) | Reúne archivos, Git y comandos | contratos de cada capacidad |
+| [task-registry.ts](../src/ports/task-repository.ts) | Almacén de tareas | `storage/task-files.ts` |
+| [session-store.ts](../src/ports/session-repository.ts) | Almacén y resumen de sesiones | `storage/session-files.ts` |
+| [flow-ui.ts](../src/ports/task-decision-ui.ts) | Operaciones de interfaz del flujo | `ui/terminal.ts` |
+| [prompter.ts](../src/ports/setup-prompter.ts) | Preguntas del asistente de configuración | `ui/prompt.ts` |
+| [project-setup.ts](../src/ports/project-setup.ts) | Operaciones de inicialización del proyecto | `storage/project-setup.ts` |
+| [user-settings.ts](../src/ports/user-settings.ts) | Ajustes y credenciales personales | `storage/user-settings.ts` |
+| [telemetry.ts](../src/ports/telemetry.ts) | Trazas y resultados observados | `telemetry/memtrace.ts` |
 
 ## Pruebas: leer el comportamiento con ejemplos
 
@@ -196,7 +200,7 @@ Cada herramienta declara su descripción, argumentos, permisos y ejecución. El 
 
 ### Comandos
 
-- [run-command](../src/application/agent/tools/commands/run-command.ts)
+- [run-command](../src/application/agent/tools/processes/run-command.ts)
 
 ### Git
 
@@ -234,13 +238,13 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`order`](../evals/run.ts#L32) · [`worker`](../evals/run.ts#L51) · [`mark`](../evals/run.ts#L60) · [`mean`](../evals/run.ts#L72) · [`average`](../evals/run.ts#L85)
 
-### [src/adapters/in/cli/commands/resume-session.ts](../src/adapters/in/cli/commands/resume-session.ts)
+### [src/adapters/in/cli/resume-session.ts](../src/adapters/in/cli/resume-session.ts)
 
-[`short`](../src/adapters/in/cli/commands/resume-session.ts#L5) · [`chooseSession`](../src/adapters/in/cli/commands/resume-session.ts#L8)
+[`short`](../src/adapters/in/cli/resume-session.ts#L5) · [`chooseSession`](../src/adapters/in/cli/resume-session.ts#L8)
 
-### [src/adapters/in/cli/commands/slash-commands.ts](../src/adapters/in/cli/commands/slash-commands.ts)
+### [src/adapters/in/cli/user-commands/slash-commands.ts](../src/adapters/in/cli/user-commands/slash-commands.ts)
 
-[`CommandContext`](../src/adapters/in/cli/commands/slash-commands.ts#L14) · [`CommandArguments`](../src/adapters/in/cli/commands/slash-commands.ts#L24) · [`Outcome`](../src/adapters/in/cli/commands/slash-commands.ts#L33) · [`Tasks`](../src/adapters/in/cli/commands/slash-commands.ts#L36) · [`Command`](../src/adapters/in/cli/commands/slash-commands.ts#L43) · [`whichTask`](../src/adapters/in/cli/commands/slash-commands.ts#L57) · [`reason`](../src/adapters/in/cli/commands/slash-commands.ts#L67) · [`reportToModel`](../src/adapters/in/cli/commands/slash-commands.ts#L70) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L91) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L104) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L117) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L130) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L145) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L157) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L170) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L188) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L201) · [`others`](../src/adapters/in/cli/commands/slash-commands.ts#L204) · [`run`](../src/adapters/in/cli/commands/slash-commands.ts#L228) · [`usage`](../src/adapters/in/cli/commands/slash-commands.ts#L236) · [`featuredCommands`](../src/adapters/in/cli/commands/slash-commands.ts#L239) · [`findCommand`](../src/adapters/in/cli/commands/slash-commands.ts#L244) · [`help`](../src/adapters/in/cli/commands/slash-commands.ts#L246) · [`runCommand`](../src/adapters/in/cli/commands/slash-commands.ts#L257) · [`pickCommand`](../src/adapters/in/cli/commands/slash-commands.ts#L265)
+[`CommandContext`](../src/adapters/in/cli/user-commands/slash-commands.ts#L14) · [`CommandArguments`](../src/adapters/in/cli/user-commands/slash-commands.ts#L24) · [`Outcome`](../src/adapters/in/cli/user-commands/slash-commands.ts#L33) · [`Tasks`](../src/adapters/in/cli/user-commands/slash-commands.ts#L36) · [`Command`](../src/adapters/in/cli/user-commands/slash-commands.ts#L43) · [`whichTask`](../src/adapters/in/cli/user-commands/slash-commands.ts#L57) · [`reason`](../src/adapters/in/cli/user-commands/slash-commands.ts#L67) · [`reportToModel`](../src/adapters/in/cli/user-commands/slash-commands.ts#L70) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L91) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L104) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L117) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L130) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L145) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L157) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L170) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L188) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L201) · [`others`](../src/adapters/in/cli/user-commands/slash-commands.ts#L204) · [`run`](../src/adapters/in/cli/user-commands/slash-commands.ts#L228) · [`usage`](../src/adapters/in/cli/user-commands/slash-commands.ts#L236) · [`featuredCommands`](../src/adapters/in/cli/user-commands/slash-commands.ts#L239) · [`findCommand`](../src/adapters/in/cli/user-commands/slash-commands.ts#L244) · [`help`](../src/adapters/in/cli/user-commands/slash-commands.ts#L246) · [`runCommand`](../src/adapters/in/cli/user-commands/slash-commands.ts#L257) · [`pickCommand`](../src/adapters/in/cli/user-commands/slash-commands.ts#L265)
 
 ### [src/adapters/in/cli/conversation-guide.ts](../src/adapters/in/cli/conversation-guide.ts)
 
@@ -286,17 +290,13 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`Menus`](../src/adapters/in/cli/ui/terminal.ts#L14) · [`Terminal`](../src/adapters/in/cli/ui/terminal.ts#L21) · [`openTerminal`](../src/adapters/in/cli/ui/terminal.ts#L31) · [`quit`](../src/adapters/in/cli/ui/terminal.ts#L34) · [`open`](../src/adapters/in/cli/ui/terminal.ts#L41) · [`menu`](../src/adapters/in/cli/ui/terminal.ts#L52) · [`ask`](../src/adapters/in/cli/ui/terminal.ts#L64) · [`confirm`](../src/adapters/in/cli/ui/terminal.ts#L96) · [`cancellable`](../src/adapters/in/cli/ui/terminal.ts#L104) · [`onKey`](../src/adapters/in/cli/ui/terminal.ts#L107)
 
-### [src/adapters/out/commands/execute-command.ts](../src/adapters/out/commands/execute-command.ts)
+### [src/adapters/out/sandbox/sandbox-profile.ts](../src/adapters/out/sandbox/sandbox-profile.ts)
 
-[`sandboxRunner`](../src/adapters/out/commands/execute-command.ts#L6) · [`run`](../src/adapters/out/commands/execute-command.ts#L8)
+[`hasSandbox`](../src/adapters/out/sandbox/sandbox-profile.ts#L6) · [`resolveSymlinks`](../src/adapters/out/sandbox/sandbox-profile.ts#L8) · [`gitDirs`](../src/adapters/out/sandbox/sandbox-profile.ts#L10) · [`sandboxProfile`](../src/adapters/out/sandbox/sandbox-profile.ts#L27) · [`sandboxCommand`](../src/adapters/out/sandbox/sandbox-profile.ts#L90)
 
-### [src/adapters/out/commands/run-process.ts](../src/adapters/out/commands/run-process.ts)
+### [src/adapters/out/sandbox/sandboxed-runner.ts](../src/adapters/out/sandbox/sandboxed-runner.ts)
 
-[`commandEnv`](../src/adapters/out/commands/run-process.ts#L5) · [`run`](../src/adapters/out/commands/run-process.ts#L16) · [`collect`](../src/adapters/out/commands/run-process.ts#L33) · [`kill`](../src/adapters/out/commands/run-process.ts#L41) · [`abort`](../src/adapters/out/commands/run-process.ts#L50)
-
-### [src/adapters/out/commands/sandbox.ts](../src/adapters/out/commands/sandbox.ts)
-
-[`hasSandbox`](../src/adapters/out/commands/sandbox.ts#L6) · [`resolveSymlinks`](../src/adapters/out/commands/sandbox.ts#L8) · [`gitDirs`](../src/adapters/out/commands/sandbox.ts#L10) · [`sandboxProfile`](../src/adapters/out/commands/sandbox.ts#L27) · [`rule`](../src/adapters/out/commands/sandbox.ts#L50) · [`sandboxCommand`](../src/adapters/out/commands/sandbox.ts#L90)
+[`sandboxedRunner`](../src/adapters/out/sandbox/sandboxed-runner.ts#L6) · [`commandEnv`](../src/adapters/out/sandbox/sandboxed-runner.ts#L17) · [`run`](../src/adapters/out/sandbox/sandboxed-runner.ts#L28)
 
 ### [src/adapters/out/configuration/methodology-file.ts](../src/adapters/out/configuration/methodology-file.ts)
 
@@ -374,9 +374,9 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`worktreePaths`](../src/adapters/out/git/worktree.ts#L15) · [`setupLeftoversFile`](../src/adapters/out/git/worktree.ts#L25) · [`setupLeftovers`](../src/adapters/out/git/worktree.ts#L28) · [`secretValues`](../src/adapters/out/git/worktree.ts#L34) · [`createIsolation`](../src/adapters/out/git/worktree.ts#L40) · [`ensureWorktree`](../src/adapters/out/git/worktree.ts#L43) · [`switchToActiveTaskFolder`](../src/adapters/out/git/worktree.ts#L52) · [`removeWorktree`](../src/adapters/out/git/worktree.ts#L70) · [`prepare`](../src/adapters/out/git/worktree.ts#L86) · [`createWorktree`](../src/adapters/out/git/worktree.ts#L107) · [`deliver`](../src/adapters/out/git/worktree.ts#L117)
 
-### [src/adapters/out/local.ts](../src/adapters/out/local.ts)
+### [src/adapters/out/environment.ts](../src/adapters/out/environment.ts)
 
-[`localMachine`](../src/adapters/out/local.ts#L7)
+[`createEnvironment`](../src/adapters/out/environment.ts#L7)
 
 ### [src/adapters/out/models/pi-ai.ts](../src/adapters/out/models/pi-ai.ts)
 
@@ -410,9 +410,9 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`xmlSection`](../src/application/agent/system-prompt.ts#L32) · [`readProjectInstructions`](../src/application/agent/system-prompt.ts#L37) · [`systemPrompt`](../src/application/agent/system-prompt.ts#L54)
 
-### [src/application/agent/tools/commands/run-command.ts](../src/application/agent/tools/commands/run-command.ts)
+### [src/application/agent/tools/processes/run-command.ts](../src/application/agent/tools/processes/run-command.ts)
 
-[`execute`](../src/application/agent/tools/commands/run-command.ts#L12)
+[`execute`](../src/application/agent/tools/processes/run-command.ts#L12)
 
 ### [src/application/agent/tools/files/edit-file.ts](../src/application/agent/tools/files/edit-file.ts)
 
@@ -482,17 +482,17 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`ToolCall`](../src/application/agent/tools/tool.ts#L5) · [`Tool`](../src/application/agent/tools/tool.ts#L12) · [`alwaysAllowed`](../src/application/agent/tools/tool.ts#L31) · [`requiredString`](../src/application/agent/tools/tool.ts#L33)
 
-### [src/application/commands/command-executor.ts](../src/application/commands/command-executor.ts)
+### [src/ports/process-executor.ts](../src/ports/process-executor.ts)
 
-[`RunResult`](../src/application/commands/command-executor.ts#L1) · [`RunRequest`](../src/application/commands/command-executor.ts#L6) · [`CommandExecutor`](../src/application/commands/command-executor.ts#L23)
+[`RunResult`](../src/ports/process-executor.ts#L1) · [`RunRequest`](../src/ports/process-executor.ts#L6) · [`CommandExecutor`](../src/ports/process-executor.ts#L23)
 
-### [src/application/commands/run-agent-command.ts](../src/application/commands/run-agent-command.ts)
+### [src/application/process-execution/run-agent-process.ts](../src/application/process-execution/run-agent-process.ts)
 
-[`bash`](../src/application/commands/run-agent-command.ts#L4)
+[`bash`](../src/application/process-execution/run-agent-process.ts#L4)
 
-### [src/application/files/project-files.ts](../src/application/files/project-files.ts)
+### [src/ports/project-files.ts](../src/ports/project-files.ts)
 
-[`ProjectFiles`](../src/application/files/project-files.ts#L1)
+[`ProjectFiles`](../src/ports/project-files.ts#L1)
 
 ### [src/application/git/commit-task-changes.ts](../src/application/git/commit-task-changes.ts)
 
@@ -502,25 +502,25 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`SensitiveData`](../src/application/git/describe-pull-request.ts#L6) · [`withoutCodeBlocks`](../src/application/git/describe-pull-request.ts#L35) · [`sanitize`](../src/application/git/describe-pull-request.ts#L49) · [`checks`](../src/application/git/describe-pull-request.ts#L71) · [`describePullRequest`](../src/application/git/describe-pull-request.ts#L79) · [`clean`](../src/application/git/describe-pull-request.ts#L81) · [`items`](../src/application/git/describe-pull-request.ts#L82) · [`block`](../src/application/git/describe-pull-request.ts#L83) · [`list`](../src/application/git/describe-pull-request.ts#L94)
 
-### [src/application/git/git-repository.ts](../src/application/git/git-repository.ts)
+### [src/ports/git-repository.ts](../src/ports/git-repository.ts)
 
-[`GitRepository`](../src/application/git/git-repository.ts#L3)
+[`GitRepository`](../src/ports/git-repository.ts#L3)
 
 ### [src/application/git/preexisting-changes.ts](../src/application/git/preexisting-changes.ts)
 
 [`Reader`](../src/application/git/preexisting-changes.ts#L4) · [`uncommittedSessionFiles`](../src/application/git/preexisting-changes.ts#L7) · [`preexistingChangesOnResume`](../src/application/git/preexisting-changes.ts#L19)
 
-### [src/application/git/task-worktrees.ts](../src/application/git/task-worktrees.ts)
+### [src/ports/task-worktrees.ts](../src/ports/task-worktrees.ts)
 
-[`Isolation`](../src/application/git/task-worktrees.ts#L1) · [`Worktrees`](../src/application/git/task-worktrees.ts#L11)
+[`Isolation`](../src/ports/task-worktrees.ts#L1) · [`Worktrees`](../src/ports/task-worktrees.ts#L11)
 
-### [src/application/models/language-model.ts](../src/application/models/language-model.ts)
+### [src/ports/language-model.ts](../src/ports/language-model.ts)
 
-[`ModelEvent`](../src/application/models/language-model.ts#L6) · [`ModelProvider`](../src/application/models/language-model.ts#L8) · [`ActiveModel`](../src/application/models/language-model.ts#L20)
+[`ModelEvent`](../src/ports/language-model.ts#L6) · [`ModelProvider`](../src/ports/language-model.ts#L8) · [`ActiveModel`](../src/ports/language-model.ts#L20)
 
-### [src/application/models/model-catalog.ts](../src/application/models/model-catalog.ts)
+### [src/ports/model-catalog.ts](../src/ports/model-catalog.ts)
 
-[`ModelCatalog`](../src/application/models/model-catalog.ts#L2) · [`models`](../src/application/models/model-catalog.ts#L3)
+[`ModelCatalog`](../src/ports/model-catalog.ts#L2) · [`models`](../src/ports/model-catalog.ts#L3)
 
 ### [src/application/onboarding/configure-weldon.ts](../src/application/onboarding/configure-weldon.ts)
 
@@ -530,37 +530,37 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`Condition`](../src/application/onboarding/initialize-project.ts#L3) · [`Delivery`](../src/application/onboarding/initialize-project.ts#L5) · [`Gates`](../src/application/onboarding/initialize-project.ts#L6) · [`Methodology`](../src/application/onboarding/initialize-project.ts#L7) · [`buildMethodology`](../src/application/onboarding/initialize-project.ts#L25) · [`detectChecks`](../src/application/onboarding/initialize-project.ts#L50) · [`askChecks`](../src/application/onboarding/initialize-project.ts#L62) · [`askDelivery`](../src/application/onboarding/initialize-project.ts#L92) · [`chooseMethodology`](../src/application/onboarding/initialize-project.ts#L118) · [`completeMethodology`](../src/application/onboarding/initialize-project.ts#L143) · [`offerGitignore`](../src/application/onboarding/initialize-project.ts#L159) · [`runInit`](../src/application/onboarding/initialize-project.ts#L165)
 
-### [src/application/onboarding/project-setup.ts](../src/application/onboarding/project-setup.ts)
+### [src/ports/project-setup.ts](../src/ports/project-setup.ts)
 
-[`ProjectSetup`](../src/application/onboarding/project-setup.ts#L2)
+[`ProjectSetup`](../src/ports/project-setup.ts#L2)
 
-### [src/application/onboarding/setup-prompter.ts](../src/application/onboarding/setup-prompter.ts)
+### [src/ports/setup-prompter.ts](../src/ports/setup-prompter.ts)
 
-[`Option`](../src/application/onboarding/setup-prompter.ts#L2) · [`SetupPrompter`](../src/application/onboarding/setup-prompter.ts#L9)
+[`Option`](../src/ports/setup-prompter.ts#L2) · [`SetupPrompter`](../src/ports/setup-prompter.ts#L9)
 
-### [src/application/onboarding/user-settings.ts](../src/application/onboarding/user-settings.ts)
+### [src/ports/user-settings.ts](../src/ports/user-settings.ts)
 
-[`UserSettings`](../src/application/onboarding/user-settings.ts#L2)
+[`UserSettings`](../src/ports/user-settings.ts#L2)
 
-### [src/application/sessions/session-repository.ts](../src/application/sessions/session-repository.ts)
+### [src/ports/session-repository.ts](../src/ports/session-repository.ts)
 
-[`SessionEntry`](../src/application/sessions/session-repository.ts#L4) · [`SessionRepository`](../src/application/sessions/session-repository.ts#L9) · [`SessionSummary`](../src/application/sessions/session-repository.ts#L14)
+[`SessionEntry`](../src/ports/session-repository.ts#L4) · [`SessionRepository`](../src/ports/session-repository.ts#L9) · [`SessionSummary`](../src/ports/session-repository.ts#L14)
 
-### [src/application/tasks/task-repository.ts](../src/application/tasks/task-repository.ts)
+### [src/ports/task-repository.ts](../src/ports/task-repository.ts)
 
-[`TaskRepository`](../src/application/tasks/task-repository.ts#L4)
+[`TaskRepository`](../src/ports/task-repository.ts#L4)
 
 ### [src/application/telemetry/observe-application.ts](../src/application/telemetry/observe-application.ts)
 
 [`observedProvider`](../src/application/telemetry/observe-application.ts#L7) · [`changes`](../src/application/telemetry/observe-application.ts#L42) · [`observedRegistry`](../src/application/telemetry/observe-application.ts#L53) · [`report`](../src/application/telemetry/observe-application.ts#L54) · [`create`](../src/application/telemetry/observe-application.ts#L66) · [`save`](../src/application/telemetry/observe-application.ts#L73)
 
-### [src/application/telemetry/telemetry.ts](../src/application/telemetry/telemetry.ts)
+### [src/ports/telemetry.ts](../src/ports/telemetry.ts)
 
-[`StepKind`](../src/application/telemetry/telemetry.ts#L3) · [`StepResult`](../src/application/telemetry/telemetry.ts#L5) · [`Telemetry`](../src/application/telemetry/telemetry.ts#L21)
+[`StepKind`](../src/ports/telemetry.ts#L3) · [`StepResult`](../src/ports/telemetry.ts#L5) · [`Telemetry`](../src/ports/telemetry.ts#L21)
 
-### [src/application/user-interface/task-decision-ui.ts](../src/application/user-interface/task-decision-ui.ts)
+### [src/ports/task-decision-ui.ts](../src/ports/task-decision-ui.ts)
 
-[`TaskDecisionUI`](../src/application/user-interface/task-decision-ui.ts#L4)
+[`TaskDecisionUI`](../src/ports/task-decision-ui.ts#L4)
 
 ### [src/application/workflow/decisions/approve-definition.ts](../src/application/workflow/decisions/approve-definition.ts)
 
@@ -578,9 +578,9 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`offerImplementation`](../src/application/workflow/decisions/start-implementation.ts#L5) · [`startImplementation`](../src/application/workflow/decisions/start-implementation.ts#L17)
 
-### [src/application/workflow/project-services.ts](../src/application/workflow/project-services.ts)
+### [src/application/workflow/environment.ts](../src/application/workflow/environment.ts)
 
-[`ProjectServices`](../src/application/workflow/project-services.ts#L5)
+[`Environment`](../src/application/workflow/environment.ts#L5)
 
 ### [src/application/workflow/task-decisions.ts](../src/application/workflow/task-decisions.ts)
 

@@ -3,13 +3,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
 import {
   type CommandContext,
   pickCommand,
   runCommand,
-} from "../src/adapters/in/cli/commands/slash-commands.ts";
-import type { Menus } from "../src/adapters/in/cli/ui/terminal.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+} from "../src/adapters/in/cli/user-commands/slash-commands.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
@@ -17,7 +17,7 @@ import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 function setup(answers: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry: new FileTaskRegistry(root),
     methodology: DEFAULT_METHODOLOGY,

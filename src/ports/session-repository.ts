@@ -1,5 +1,5 @@
 // Port: where the conversation is kept.
-import type { Message } from "../models/language-model.ts";
+import type { Message } from "./language-model.ts";
 
 export type SessionEntry =
   | { type: "message"; message: Message }

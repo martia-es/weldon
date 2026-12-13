@@ -1,6 +1,6 @@
 // Keeps the conversation readable: the model's words as they arrive, and one activity line instead of its steps.
 import { stripVTControlCharacters, styleText } from "node:util";
-import type { Message } from "../../../../application/models/language-model.ts";
+import type { Message } from "../../../../ports/language-model.ts";
 
 const width = () => Math.min(process.stdout.columns || 80, 88);
 

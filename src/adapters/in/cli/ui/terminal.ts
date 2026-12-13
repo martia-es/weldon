@@ -1,9 +1,9 @@
 // Owns the keyboard: the line reader, the menus and Ctrl+C.
 import { createInterface, type Interface } from "node:readline/promises";
 import * as clack from "@clack/prompts";
-import type { TaskDecisionUI } from "../../../../application/user-interface/task-decision-ui.ts";
 import type { Task } from "../../../../domain/task/task.ts";
 import type { Methodology } from "../../../../domain/workflow/methodology.ts";
+import type { TaskDecisionUI } from "../../../../ports/task-decision-ui.ts";
 import { type BoardChoice, boardView } from "./ink/board.ts";
 import { type InputOptions, inputView } from "./ink/input.ts";
 import { mount } from "./ink/mount.ts";

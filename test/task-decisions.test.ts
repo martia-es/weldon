@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { continueWhileStepLimited } from "../src/adapters/in/cli/conversation.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { offerNextDecisions } from "../src/application/workflow/task-decisions.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -24,7 +24,7 @@ function setup(...answers: string[]) {
   git("commit", "-qm", "start");
   const registry = new FileTaskRegistry(root);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     methodology: DEFAULT_METHODOLOGY,

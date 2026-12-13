@@ -1,6 +1,6 @@
 import type { Task } from "../../../domain/task/task.ts";
-import type { Isolation } from "../../git/task-worktrees.ts";
-import type { TaskDecisionUI } from "../../user-interface/task-decision-ui.ts";
+import type { TaskDecisionUI } from "../../../ports/task-decision-ui.ts";
+import type { Isolation } from "../../../ports/task-worktrees.ts";
 import type { CheckResult } from "../task-review.ts";
 import type { Workspace } from "../workspace.ts";
 

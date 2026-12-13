@@ -1,9 +1,9 @@
 // `weldon setup`: first-time configuration of the model, the API key and a personal methodology.
 import { serializeMethodology } from "../../domain/workflow/methodology.ts";
-import type { ModelCatalog } from "../models/model-catalog.ts";
+import type { ModelCatalog } from "../../ports/model-catalog.ts";
+import type { SetupPrompter } from "../../ports/setup-prompter.ts";
+import type { UserSettings } from "../../ports/user-settings.ts";
 import { buildMethodology } from "./initialize-project.ts";
-import type { SetupPrompter } from "./setup-prompter.ts";
-import type { UserSettings } from "./user-settings.ts";
 
 // The first model of each list is the suggested one.
 const PROVIDERS = [

@@ -2,16 +2,21 @@
 import { styleText } from "node:util";
 import { type RunOptions, runTurn } from "../../../application/agent/agent-loop.ts";
 import type { Session } from "../../../application/agent/session.ts";
-import type { Isolation } from "../../../application/git/task-worktrees.ts";
-import type { ActiveModel } from "../../../application/models/language-model.ts";
-import type { TaskDecisionUI } from "../../../application/user-interface/task-decision-ui.ts";
 import { offerNextDecisions } from "../../../application/workflow/task-decisions.ts";
 import { activeTask, type Workspace } from "../../../application/workflow/workspace.ts";
 import type { Task } from "../../../domain/task/task.ts";
-import { type CommandContext, type Outcome, pickCommand, runCommand } from "./commands/slash-commands.ts";
+import type { ActiveModel } from "../../../ports/language-model.ts";
+import type { TaskDecisionUI } from "../../../ports/task-decision-ui.ts";
+import type { Isolation } from "../../../ports/task-worktrees.ts";
 import { nextStep, placeholder, spent } from "./conversation-guide.ts";
 import { replyRenderer } from "./ui/render-conversation.ts";
 import type { Terminal } from "./ui/terminal.ts";
+import {
+  type CommandContext,
+  type Outcome,
+  pickCommand,
+  runCommand,
+} from "./user-commands/slash-commands.ts";
 
 export interface ReplDeps extends Pick<CommandContext, "flow" | "model"> {
   session: Session;

@@ -2,16 +2,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { hasSandbox, run, sandboxCommand } from "../../src/adapters/out/commands/sandbox.ts";
-import { localMachine } from "../../src/adapters/out/local.ts";
+import { createEnvironment } from "../../src/adapters/out/environment.ts";
+import { hasSandbox, sandboxCommand } from "../../src/adapters/out/sandbox/sandbox-profile.ts";
+import { run } from "../../src/adapters/out/sandbox/sandboxed-runner.ts";
 import { FileTaskRegistry } from "../../src/adapters/out/tasks/task-files.ts";
 import { runTurn } from "../../src/application/agent/agent-loop.ts";
 import { approvalMessage, Session } from "../../src/application/agent/session.ts";
-import type { Message, ModelProvider } from "../../src/application/models/language-model.ts";
 import type { Workspace } from "../../src/application/workflow/workspace.ts";
 import { assumptions, parseSections, type Task } from "../../src/domain/task/task.ts";
 import { DEFAULT_METHODOLOGY } from "../../src/domain/workflow/methodology.ts";
 import { approveDefinition } from "../../src/domain/workflow/transitions.ts";
+import type { Message, ModelProvider } from "../../src/ports/language-model.ts";
 import { type EvalCase, isAmbiguous } from "../dataset/cases.ts";
 
 export interface Metrics {
@@ -278,7 +279,7 @@ export async function runCase(
   const registry = new FileTaskRegistry(root);
   const context = { methodology: DEFAULT_METHODOLOGY };
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     ...context,

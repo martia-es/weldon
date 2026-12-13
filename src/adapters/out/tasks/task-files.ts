@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { TaskRepository } from "../../../application/tasks/task-repository.ts";
 import {
   isClosed,
   parseTask,
@@ -9,6 +8,7 @@ import {
   type TaskType,
   TEMPLATE_SECTIONS,
 } from "../../../domain/task/task.ts";
+import type { TaskRepository } from "../../../ports/task-repository.ts";
 
 const TEMPLATE = TEMPLATE_SECTIONS.map((title) => `## ${title}\n`).join("\n");
 

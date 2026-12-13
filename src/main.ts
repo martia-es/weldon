@@ -6,8 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chooseSession } from "./adapters/in/cli/commands/resume-session.ts";
 import { repl, sendToAgent } from "./adapters/in/cli/conversation.ts";
+import { chooseSession } from "./adapters/in/cli/resume-session.ts";
 import { logo, welcome } from "./adapters/in/cli/ui/banner.ts";
 import { activityLine, history } from "./adapters/in/cli/ui/render-conversation.ts";
 import { terminalPrompter } from "./adapters/in/cli/ui/setup-prompts.ts";
@@ -15,21 +15,21 @@ import { openTerminal, type Terminal } from "./adapters/in/cli/ui/terminal.ts";
 import { loadMethodology } from "./adapters/out/configuration/methodology-file.ts";
 import { projectSetup } from "./adapters/out/configuration/project-setup.ts";
 import { userSettings } from "./adapters/out/configuration/user-settings.ts";
+import { createEnvironment } from "./adapters/out/environment.ts";
 import { createIsolation } from "./adapters/out/git/worktree.ts";
-import { localMachine } from "./adapters/out/local.ts";
 import { activeModel, piCatalog } from "./adapters/out/models/pi-ai.ts";
 import { listSessions, sessionFile } from "./adapters/out/sessions/session-files.ts";
 import { FileTaskRegistry } from "./adapters/out/tasks/task-files.ts";
 import { memtraceSettings, memtraceTelemetry } from "./adapters/out/telemetry/memtrace.ts";
 import { Session } from "./application/agent/session.ts";
 import { preexistingChangesOnResume } from "./application/git/preexisting-changes.ts";
-import type { ActiveModel } from "./application/models/language-model.ts";
 import { runSetup } from "./application/onboarding/configure-weldon.ts";
 import { runInit } from "./application/onboarding/initialize-project.ts";
 import { observedRegistry } from "./application/telemetry/observe-application.ts";
 import type { TaskDecisionDependencies } from "./application/workflow/decisions/decision-context.ts";
 import { runChecks } from "./application/workflow/task-review.ts";
 import { currentCommit, type Workspace } from "./application/workflow/workspace.ts";
+import type { ActiveModel } from "./ports/language-model.ts";
 
 const root = process.cwd();
 const setup = () => runSetup(terminalPrompter(), userSettings(), piCatalog());
@@ -70,14 +70,14 @@ function openWorkspace(
   resumed: boolean,
   confirm: Workspace["confirm"] & {},
 ): Workspace {
-  const machine = localMachine(confirm);
+  const environment = createEnvironment(confirm);
   const workspace: Workspace = {
-    ...machine,
+    ...environment,
     root,
     registry: new FileTaskRegistry(root),
     methodology: loadMethodology(root),
     sessionId,
-    preexistingChanges: new Set(machine.repository.uncommittedFiles(root)),
+    preexistingChanges: new Set(environment.repository.uncommittedFiles(root)),
     confirm,
   };
   if (resumed) {

@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hasSandbox } from "../src/adapters/out/commands/sandbox.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
+import { hasSandbox } from "../src/adapters/out/sandbox/sandbox-profile.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { runTool } from "../src/application/agent/tools/tool-registry.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -18,7 +18,7 @@ function setup() {
   execFileSync("git", ["init", "-q"], { cwd: root });
   const registry = new FileTaskRegistry(root);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     methodology: DEFAULT_METHODOLOGY,

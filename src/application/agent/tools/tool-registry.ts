@@ -1,12 +1,12 @@
 import type { Task } from "../../../domain/task/task.ts";
-import type { ToolDefinition } from "../../models/language-model.ts";
+import type { ToolDefinition } from "../../../ports/language-model.ts";
 import { activeTask, type Workspace } from "../../workflow/workspace.ts";
-import { shell } from "./commands/run-command.ts";
 import { edit } from "./files/edit-file.ts";
 import { listFiles } from "./files/list-files.ts";
 import { readFile } from "./files/read-file.ts";
 import { searchText } from "./files/search-files.ts";
 import { commit } from "./git/commit-task-changes.ts";
+import { shell } from "./processes/run-command.ts";
 import { answerQuestion } from "./tasks/answer-question.ts";
 import { askQuestion } from "./tasks/ask-question.ts";
 import { blockTask } from "./tasks/block-task.ts";

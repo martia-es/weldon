@@ -1,6 +1,6 @@
 // The conversation.
-import type { Message } from "../models/language-model.ts";
-import type { SessionRepository } from "../sessions/session-repository.ts";
+import type { Message } from "../../ports/language-model.ts";
+import type { SessionRepository } from "../../ports/session-repository.ts";
 
 /** With a store, what it already holds is loaded, to continue it. */
 export class Session {

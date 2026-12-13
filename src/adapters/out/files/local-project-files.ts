@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import type { ProjectFiles } from "../../../application/files/project-files.ts";
 import { isFileAllowed, outOfScopeMessage } from "../../../domain/task/task.ts";
+import type { ProjectFiles } from "../../../ports/project-files.ts";
 
 function resolveReadablePath(root: string, path: string): string {
   const base = realpathSync(root);

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
 import { sessionFile } from "../src/adapters/out/sessions/session-files.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
@@ -17,7 +17,7 @@ import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
 
 function workspaceAt(root: string): Workspace {
   return {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry: new FileTaskRegistry(root),
     methodology: DEFAULT_METHODOLOGY,

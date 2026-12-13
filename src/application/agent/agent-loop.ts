@@ -1,7 +1,8 @@
 // The agent loop: send the conversation to the model, run the tools it asks for, and repeat until it just answers.
 
+import type { AssistantMessage, Message, ModelProvider } from "../../ports/language-model.ts";
+import { attr } from "../../ports/telemetry.ts";
 import { uncommittedSessionFiles } from "../git/preexisting-changes.ts";
-import type { AssistantMessage, Message, ModelProvider } from "../models/language-model.ts";
 import { observedProvider } from "../telemetry/observe-application.ts";
 import { activeTask, type Workspace } from "../workflow/workspace.ts";
 import { compactIfNeeded } from "./compact-session.ts";
@@ -31,15 +32,15 @@ export async function runTurn(userMessage: string, options: RunOptions): Promise
   const { telemetry } = options.workspace;
   if (!telemetry) return runAgentLoop(userMessage, options);
 
-  const endTrace = telemetry.start("turn", "turn", userMessage);
+  const endTrace = telemetry.start("turn", "turn", { [attr.input]: userMessage });
   const messagesBefore = options.session.messages.length;
   try {
     const provider = observedProvider(options.provider, telemetry);
     const reachedStepLimit = await runAgentLoop(userMessage, { ...options, provider });
-    endTrace({ output: textShownToUser(options.session.messages.slice(messagesBefore)) });
+    endTrace({ content: { [attr.output]: textShownToUser(options.session.messages.slice(messagesBefore)) } });
     return reachedStepLimit;
   } catch (error) {
-    endTrace({ failed: true, output: String(error) });
+    endTrace({ failed: true, content: { [attr.output]: String(error) } });
     throw error;
   }
 }
@@ -116,14 +117,20 @@ async function runToolCall(
     output = "Not executed: the response was truncated. Repeat the call.";
   else {
     options.onToolStart?.(toolCall.name, toolCall.arguments);
-    const endTrace = workspace.telemetry?.start("tool", toolCall.name, toolCall.arguments);
+    const endTrace = workspace.telemetry?.start("tool", toolCall.name, {
+      [attr.toolArguments]: toolCall.arguments,
+    });
     try {
       output = await runTool(workspace, toolCall.name, toolCall.arguments, signal);
       isError = false;
     } catch (error) {
       output = error instanceof Error ? error.message : String(error);
     }
-    endTrace?.({ failed: isError, output });
+    endTrace?.({
+      failed: isError,
+      attributes: { [attr.toolName]: toolCall.name },
+      content: { [attr.toolResult]: output },
+    });
   }
 
   options.onToolResult?.(toolCall.name, output, isError);

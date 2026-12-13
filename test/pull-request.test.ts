@@ -4,8 +4,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { createIsolation } from "../src/adapters/out/git/worktree.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { describePullRequest } from "../src/application/git/describe-pull-request.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -177,7 +177,7 @@ test("delivery opens the pull request with that description", async () => {
 
   const registry = new FileTaskRegistry(root);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     methodology: DEFAULT_METHODOLOGY,

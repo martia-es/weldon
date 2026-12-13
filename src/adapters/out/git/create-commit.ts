@@ -1,4 +1,4 @@
-import type { CommandExecutor, RunRequest } from "../../../application/commands/command-executor.ts";
+import type { CommandExecutor, RunRequest } from "../../../ports/process-executor.ts";
 export function createCommit(
   runner: CommandExecutor,
   top: string,

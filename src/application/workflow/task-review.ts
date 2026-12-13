@@ -2,6 +2,7 @@
 import { addHistory, criteria, parseSections, replaceSection, type Task } from "../../domain/task/task.ts";
 import { allowsNetwork } from "../../domain/workflow/methodology.ts";
 import { approve, type TransitionResult, transition } from "../../domain/workflow/transitions.ts";
+import { attr } from "../../ports/telemetry.ts";
 import { currentCommit, type Workspace } from "./workspace.ts";
 
 export interface CheckResult {
@@ -40,7 +41,7 @@ export async function runChecks(
 
   const results: CheckResult[] = [];
   for (const [check, command] of Object.entries(workspace.methodology.checks)) {
-    const end = workspace.telemetry?.start("check", `check ${check}`, command);
+    const end = workspace.telemetry?.start("check", `check ${check}`, { [attr.input]: command });
     const { code, output } = await workspace.runner.run({
       argv: ["/bin/bash", "-c", command],
       cwd: workspace.root,
@@ -50,7 +51,11 @@ export async function runChecks(
       action: "check",
       allowNetwork: allowsNetwork(workspace.methodology),
     });
-    end?.({ failed: code !== 0, data: { "weldon.task.id": id, "weldon.check.exit_code": code }, output });
+    end?.({
+      failed: code !== 0,
+      attributes: { [attr.taskId]: id, [attr.checkExitCode]: code },
+      content: { [attr.output]: output },
+    });
     results.push({ check, command, passed: code === 0, output });
     const current = workspace.registry.load(id);
     current.meta.verifications.push({

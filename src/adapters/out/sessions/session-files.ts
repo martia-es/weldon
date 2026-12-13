@@ -3,11 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Session } from "../../../application/agent/session.ts";
-import type {
-  SessionEntry,
-  SessionRepository,
-  SessionSummary,
-} from "../../../application/sessions/session-repository.ts";
+import type { SessionEntry, SessionRepository, SessionSummary } from "../../../ports/session-repository.ts";
 
 export function sessionFile(path: string): SessionRepository {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });

@@ -3,8 +3,8 @@ import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { run } from "../src/adapters/out/commands/sandbox.ts";
 import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
+import { run } from "../src/adapters/out/sandbox/sandboxed-runner.ts";
 import { sessionFile } from "../src/adapters/out/sessions/session-files.ts";
 import { Session } from "../src/application/agent/session.ts";
 

@@ -4,12 +4,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { InitOptions, StepType } from "@memtrace-ai/sdk";
 import { parse } from "yaml";
-import type { StepKind, Telemetry } from "../../../application/telemetry/telemetry.ts";
+import { attr, type Content, type StepKind, type Telemetry } from "../../../ports/telemetry.ts";
 
 export interface MemTraceSettings {
   endpoint: string;
   apiKey: string;
-  captureContent: boolean;
 }
 
 const DEFAULT_ENDPOINT = "http://localhost:8080/api/v1/ingest";
@@ -42,7 +41,6 @@ export function memtraceSettings(
   return {
     endpoint: config.endpoint ?? DEFAULT_ENDPOINT,
     apiKey,
-    captureContent: config.capture_content === true,
   };
 }
 
@@ -52,58 +50,37 @@ export async function memtraceTelemetry(
   spanExporter?: InitOptions["spanExporter"],
 ): Promise<Telemetry> {
   const sdk = await import("@memtrace-ai/sdk");
-  // The SDK reads this from the environment, once. Restored so that commands do not inherit it.
-  const previous = process.env.MEMTRACE_CAPTURE_CONTENT;
-  process.env.MEMTRACE_CAPTURE_CONTENT = String(settings.captureContent);
+  // Content is sent only if the user set MEMTRACE_CAPTURE_CONTENT=true in ~/.weldon/.env; the SDK reads it itself.
   sdk.initTracer({
     serviceName: "weldon",
     endpoint: settings.endpoint,
     headers: { authorization: `Bearer ${settings.apiKey}` },
     spanExporter,
   });
-  if (previous === undefined) delete process.env.MEMTRACE_CAPTURE_CONTENT;
-  else process.env.MEMTRACE_CAPTURE_CONTENT = previous;
+
+  // Content goes through the SDK's capture policy: masked, bounded, or dropped if the user did not allow it.
+  const captured = (content: Content = {}) =>
+    Object.fromEntries(Object.entries(content).map(([name, value]) => [name, sdk.capture(value)]));
 
   let turn: string | undefined;
   return {
-    start(kind, name, input) {
+    start(kind, name, content) {
       const id = sdk.startRun(name, STEP_TYPES[kind], { parentRunId: turn });
       if (kind === "turn") turn = id;
       // MemTrace lists each trace of a conversation as one of its turns, so steps outside a turn do not join it.
       const conversation = turn ? context.sessionId : undefined;
-      const inputText = sdk.capture(input);
-      return ({ failed, data, usage, output } = {}) => {
-        const outputText = sdk.capture(output);
-        const content =
-          kind === "tool"
-            ? {
-                [sdk.sc.GEN_AI_TOOL_NAME]: name,
-                [sdk.sc.GEN_AI_TOOL_CALL_ARGUMENTS]: inputText,
-                [sdk.sc.GEN_AI_TOOL_CALL_RESULT]: outputText,
-              }
-            : kind === "model"
-              ? { [sdk.sc.GEN_AI_INPUT_MESSAGES]: inputText, [sdk.sc.GEN_AI_OUTPUT_MESSAGES]: outputText }
-              : { [sdk.sc.MEMTRACE_INPUT]: inputText, [sdk.sc.MEMTRACE_OUTPUT]: outputText };
-        const model = usage && {
-          ...sdk.llmAttributes({
-            provider: usage.provider,
-            model: usage.model,
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
-            finishReasons: [usage.stopReason],
-          }),
-          "weldon.cost_usd": usage.cost,
-        };
+      const input = captured(content);
+      return ({ failed, attributes, content } = {}) => {
         sdk.endRun(id, {
           // A fixed text: real error messages can quote code or paths.
           error: failed ? new Error(`${name} failed`) : undefined,
           attributes: {
             [sdk.sc.GEN_AI_CONVERSATION_ID]: conversation,
             "weldon.session.id": context.sessionId,
-            "weldon.task.id": context.taskId(),
-            ...model,
-            ...content,
-            ...data,
+            [attr.taskId]: context.taskId(),
+            ...input,
+            ...captured(content),
+            ...attributes,
           },
         });
         if (turn === id) turn = undefined;

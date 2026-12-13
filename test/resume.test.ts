@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { history } from "../src/adapters/in/cli/ui/render-conversation.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { listSessions, sessionFile } from "../src/adapters/out/sessions/session-files.ts";
 import { Session } from "../src/application/agent/session.ts";
 import {
@@ -34,7 +34,7 @@ test("lists past sessions, most recent first, and replays their messages", () =>
 test("a resumed session still owns the changes it left, unless someone touched them", () => {
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
-  const { repository } = localMachine();
+  const { repository } = createEnvironment();
   const write = (name: string, text: string) => writeFileSync(join(root, name), text);
   write("human.txt", "mine");
   const preexistingChanges = new Set(repository.uncommittedFiles(root));

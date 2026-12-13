@@ -11,11 +11,23 @@ The agreement is to build an independent harness. Libraries may be reused for mo
 | Folder | Holds | May depend on |
 | --- | --- | --- |
 | `src/domain/` | Tasks, methodology and gates. | Nothing outside it. |
-| `src/application/` | Use cases and their interfaces, grouped by responsibility. | `domain` |
+| `src/ports/` | Interfaces needed by the application. | `domain` |
+| `src/application/` | Use cases, including approval, checks, the agent and its tools. | `domain`, `ports` |
 | `src/adapters/in/` | What drives Weldon: the terminal (REPL, commands, UI). `src/main.ts` builds the adapters and wires them. | Everything |
-| `src/adapters/out/` | Implementations of application interfaces: disk, Git, sandbox and model. | `domain`, `application` |
+| `src/adapters/out/` | Implementations of ports: disk, Git, sandbox and model. | `domain`, `ports`, `application` |
 
-Follow SOLID as far as practical. A new need from outside is first a port in `src/application/`, then an adapter. `test/architecture.test.ts` fails when a dependency points outwards.
+Follow SOLID as far as practical. A new need from outside is first a port in `src/ports/`, then an adapter. `test/architecture.test.ts` fails when a dependency points outwards.
+
+### Environment and sandbox
+
+The **environment** (`createEnvironment`) is what the agent can use on the user's machine. The **sandbox** is the security layer around the commands.
+
+```text
+Environment
+├── runner      → commands, inside the sandbox (macOS Seatbelt; elsewhere only with the user's permission)
+├── repository  → Git, through the same runner, so also inside the sandbox
+└── files       → straight to disk, outside the sandbox
+```
 
 ## Proposed responsibilities
 

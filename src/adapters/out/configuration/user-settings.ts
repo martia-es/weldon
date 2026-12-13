@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { parseDocument } from "yaml";
-import type { UserSettings } from "../../../application/onboarding/user-settings.ts";
+import type { UserSettings } from "../../../ports/user-settings.ts";
 
 export function userSettings(home = homedir()): UserSettings {
   const dir = join(home, ".weldon");

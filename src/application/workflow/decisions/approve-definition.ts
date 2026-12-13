@@ -10,7 +10,7 @@ import {
 } from "../../../domain/task/task.ts";
 import type { Methodology } from "../../../domain/workflow/methodology.ts";
 import { approveDefinition } from "../../../domain/workflow/transitions.ts";
-import type { TaskDecisionUI } from "../../user-interface/task-decision-ui.ts";
+import type { TaskDecisionUI } from "../../../ports/task-decision-ui.ts";
 import type { TaskDecisionDependencies } from "./decision-context.ts";
 import { startImplementation } from "./start-implementation.ts";
 

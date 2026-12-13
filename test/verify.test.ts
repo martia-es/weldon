@@ -4,8 +4,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hasSandbox } from "../src/adapters/out/commands/sandbox.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
+import { hasSandbox } from "../src/adapters/out/sandbox/sandbox-profile.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { acceptResult, rejectResult, runChecks, taskDiff } from "../src/application/workflow/task-review.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -30,7 +30,7 @@ function setup(command: string) {
   task.body = replaceSection(task.body, "Acceptance criteria", "- [ ] Says hello.");
   registry.save(task);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     sessionId: "s1",

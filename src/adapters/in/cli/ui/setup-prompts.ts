@@ -1,6 +1,6 @@
 // The setup and init questions, asked in the terminal.
 import * as clack from "@clack/prompts";
-import type { Option, SetupPrompter } from "../../../../application/onboarding/setup-prompter.ts";
+import type { Option, SetupPrompter } from "../../../../ports/setup-prompter.ts";
 
 export type { Option };
 

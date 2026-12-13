@@ -9,8 +9,8 @@ import { userSettings } from "../src/adapters/out/configuration/user-settings.ts
 import { piCatalog } from "../src/adapters/out/models/pi-ai.ts";
 import { runSetup } from "../src/application/onboarding/configure-weldon.ts";
 import { runInit } from "../src/application/onboarding/initialize-project.ts";
-import type { SetupPrompter } from "../src/application/onboarding/setup-prompter.ts";
 import { DEFAULT_METHODOLOGY } from "../src/domain/workflow/methodology.ts";
+import type { SetupPrompter } from "../src/ports/setup-prompter.ts";
 
 const setup = (prompt: SetupPrompter, home: string) => runSetup(prompt, userSettings(home), piCatalog(home));
 const init = (prompt: SetupPrompter, root: string, home: string) => runInit(prompt, projectSetup(root, home));

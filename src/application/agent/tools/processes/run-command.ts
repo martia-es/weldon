@@ -1,5 +1,5 @@
 import { writeScope } from "../../../../domain/task/task.ts";
-import { bash } from "../../../commands/run-agent-command.ts";
+import { bash } from "../../../process-execution/run-agent-process.ts";
 import { defineTool, requiredString, stringType, type Tool } from "../tool.ts";
 
 export const shell: Tool = {

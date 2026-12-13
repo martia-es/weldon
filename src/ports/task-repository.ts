@@ -1,5 +1,5 @@
 // Port: where tasks are kept.
-import type { Task, TaskType } from "../../domain/task/task.ts";
+import type { Task, TaskType } from "../domain/task/task.ts";
 
 export interface TaskRepository {
   create(title: string, type?: TaskType, now?: Date): Task;

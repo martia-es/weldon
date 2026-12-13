@@ -1,12 +1,12 @@
 // The "/" commands. Each one is defined once: its help, when the menu offers it, what the menu asks and what it does.
 import { harnessMessage, type Session } from "../../../../application/agent/session.ts";
-import type { ActiveModel } from "../../../../application/models/language-model.ts";
 import type { TaskDecisionDependencies } from "../../../../application/workflow/decisions/decision-context.ts";
 import { rejectAndAskForFix } from "../../../../application/workflow/decisions/review-result.ts";
 import { offerNextDecisions } from "../../../../application/workflow/task-decisions.ts";
 import { block, cancel, reopen, unblock } from "../../../../application/workflow/task-lifecycle.ts";
 import { activate, activeTask, type Workspace } from "../../../../application/workflow/workspace.ts";
 import { isClosed, type Task } from "../../../../domain/task/task.ts";
+import type { ActiveModel } from "../../../../ports/language-model.ts";
 import { INTRO } from "../conversation-guide.ts";
 import { boardText, taskText } from "../ui/render-views.ts";
 import type { Menus } from "../ui/terminal.ts";

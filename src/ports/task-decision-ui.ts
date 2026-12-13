@@ -1,4 +1,4 @@
-import type { Option } from "../onboarding/setup-prompter.ts";
+import type { Option } from "./setup-prompter.ts";
 
 /** Port: how the human is shown things and asked to decide. */
 export interface TaskDecisionUI {

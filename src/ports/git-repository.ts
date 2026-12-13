@@ -1,4 +1,4 @@
-import type { RunRequest, RunResult } from "../commands/command-executor.ts";
+import type { RunRequest, RunResult } from "./process-executor.ts";
 
 export interface GitRepository {
   headCommit(root: string): string | undefined;

@@ -1,14 +1,14 @@
 // Reports model calls and task changes by wrapping their ports, so their users stay unaware.
 import type { Task } from "../../domain/task/task.ts";
-import type { ModelProvider } from "../models/language-model.ts";
-import type { TaskRepository } from "../tasks/task-repository.ts";
-import type { Telemetry } from "./telemetry.ts";
+import type { ModelProvider } from "../../ports/language-model.ts";
+import type { TaskRepository } from "../../ports/task-repository.ts";
+import { attr, type Telemetry } from "../../ports/telemetry.ts";
 
 export function observedProvider(provider: ModelProvider, telemetry: Telemetry): ModelProvider {
   return {
     contextWindow: provider.contextWindow,
     async *stream(request) {
-      const end = telemetry.start("model", "model", request.messages);
+      const end = telemetry.start("model", "model", { [attr.inputMessages]: request.messages });
       let ended = false;
       try {
         for await (const event of provider.stream(request)) {
@@ -18,15 +18,17 @@ export function observedProvider(provider: ModelProvider, telemetry: Telemetry):
             ended = true;
             end({
               failed: message.stopReason === "error",
-              usage: {
-                provider: message.provider,
-                model: message.model,
-                inputTokens: input + cacheRead + cacheWrite,
-                outputTokens: output,
-                cost: cost.total,
-                stopReason: message.stopReason,
+              attributes: {
+                [attr.operation]: "chat",
+                [attr.provider]: message.provider,
+                [attr.model]: message.model,
+                [attr.inputTokens]: input + cacheRead + cacheWrite,
+                [attr.outputTokens]: output,
+                [attr.totalTokens]: input + cacheRead + cacheWrite + output,
+                [attr.finishReasons]: [message.stopReason],
+                [attr.costUsd]: cost.total,
               },
-              output: message.errorMessage ?? message.content,
+              content: { [attr.outputMessages]: message.errorMessage ?? message.content },
             });
           }
           yield event;
@@ -56,10 +58,10 @@ export function observedRegistry(registry: TaskRepository, telemetry: Telemetry)
       "task",
       `task ${change}`,
     )({
-      data: {
-        "weldon.task.id": task.meta.id,
-        "weldon.task.type": task.meta.type,
-        "weldon.task.status": task.meta.status,
+      attributes: {
+        [attr.taskId]: task.meta.id,
+        [attr.taskType]: task.meta.type,
+        [attr.taskStatus]: task.meta.status,
       },
     });
   return {

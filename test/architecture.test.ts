@@ -10,8 +10,8 @@ const folder = (dir: string) =>
 const matching = (dirs: string[], pattern: RegExp) =>
   dirs.flatMap(folder).filter((file) => pattern.test(readFileSync(file, "utf8")));
 
-test("the domain and application do not depend on adapters", () => {
-  const inside = ["src/domain", "src/application"];
+test("the domain, ports and application do not depend on adapters", () => {
+  const inside = ["src/domain", "src/ports", "src/application"];
   assert.deepEqual(
     matching(inside, /from "(node:(fs|os|child_process|readline)|@clack\/|[./]*\/adapters\/)/),
     [],
@@ -22,4 +22,8 @@ test("the domain and application do not depend on adapters", () => {
 
 test("the domain does not depend on the application", () => {
   assert.deepEqual(matching(["src/domain"], /from "[./]*\/(ports|application)\//), []);
+});
+
+test("ports do not depend on application use cases", () => {
+  assert.deepEqual(matching(["src/ports"], /from "[./]*\/application\//), []);
 });

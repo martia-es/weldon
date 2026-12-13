@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hasSandbox, sandboxCommand } from "../src/adapters/out/commands/sandbox.ts";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
+import { hasSandbox, sandboxCommand } from "../src/adapters/out/sandbox/sandbox-profile.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { allowedToolDefinitions, runTool } from "../src/application/agent/tools/tool-registry.ts";
 import type { Workspace } from "../src/application/workflow/workspace.ts";
@@ -37,13 +37,13 @@ function setup() {
   task.meta.status = "in_progress";
   registry.save(task);
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry,
     methodology: DEFAULT_METHODOLOGY,
     sessionId: "s1",
     activeTaskId: task.meta.id,
-    preexistingChanges: new Set(localMachine().repository.uncommittedFiles(root)),
+    preexistingChanges: new Set(createEnvironment().repository.uncommittedFiles(root)),
   };
   const call = (name: string, args: Record<string, unknown>) => runTool(workspace, name, args);
   const edit = (path: string, new_text: string, old_text = "") =>

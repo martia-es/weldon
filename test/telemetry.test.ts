@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createModels } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { localMachine } from "../src/adapters/out/local.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
@@ -26,7 +26,6 @@ test("nothing is sent unless the configuration turns it on", () => {
   const env = { MEMTRACE_API_KEY: "k" };
   assert.equal(memtraceSettings(home("model: a/b\n"), env), undefined);
   assert.equal(memtraceSettings(home("memtrace: { enabled: false }\n"), env), undefined);
-  assert.equal(memtraceSettings(home("memtrace: { enabled: true }\n"), env)?.captureContent, false);
   const warnings: string[] = [];
   assert.equal(
     memtraceSettings(home("memtrace: { enabled: true }\n"), {}, (text) => warnings.push(text)),
@@ -47,18 +46,26 @@ async function traced(captureContent: boolean) {
   };
   const root = mkdtempSync(join(tmpdir(), "weldon-"));
   const workspace: Workspace = {
-    ...localMachine(),
+    ...createEnvironment(),
     root,
     registry: new FileTaskRegistry(root),
     methodology: DEFAULT_METHODOLOGY,
     sessionId: "s1",
     preexistingChanges: new Set(),
   };
-  workspace.telemetry = await memtraceTelemetry(
-    { endpoint: "http://localhost:1", apiKey: "k", captureContent },
-    { sessionId: "s1", taskId: () => workspace.activeTaskId },
-    exporter as unknown as Parameters<typeof memtraceTelemetry>[2],
-  );
+  // The SDK reads this variable once, when it starts.
+  const previous = process.env.MEMTRACE_CAPTURE_CONTENT;
+  process.env.MEMTRACE_CAPTURE_CONTENT = String(captureContent);
+  try {
+    workspace.telemetry = await memtraceTelemetry(
+      { endpoint: "http://localhost:1", apiKey: "k" },
+      { sessionId: "s1", taskId: () => workspace.activeTaskId },
+      exporter as unknown as Parameters<typeof memtraceTelemetry>[2],
+    );
+  } finally {
+    if (previous === undefined) delete process.env.MEMTRACE_CAPTURE_CONTENT;
+    else process.env.MEMTRACE_CAPTURE_CONTENT = previous;
+  }
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
   const faux = fauxProvider();
   const models = createModels();

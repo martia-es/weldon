@@ -1,6 +1,6 @@
 // Which past conversation `--resume` continues.
 import * as clack from "@clack/prompts";
-import type { SessionSummary } from "../../../../application/sessions/session-repository.ts";
+import type { SessionSummary } from "../../../ports/session-repository.ts";
 
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
 

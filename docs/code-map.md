@@ -8,7 +8,7 @@ Where to look to follow what happens, and how things are named.
 | --- | --- | --- |
 | 1. Start the program | `src/main.ts` | `main` → `startConversation` |
 | 2. Read a line | `src/adapters/in/cli/conversation.ts` | `repl` |
-| 3. If it starts with `/` | `src/adapters/in/cli/commands/slash-commands.ts` | `runCommand` |
+| 3. If it starts with `/` | `src/adapters/in/cli/user-commands/slash-commands.ts` | `runCommand` |
 | 4. Otherwise, send it to the agent | `conversation.ts` | `sendToAgent` → `runAndShowTurn` |
 | 5. Agent loop | `src/application/agent/agent-loop.ts` | `runTurn` → `runAgentLoop` |
 | 6. Ask the model | `loop.ts` | `requestReply` |
