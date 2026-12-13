@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { isFileAllowed, outOfScopeMessage } from "../../../domain/task/task.ts";
+import { isFileAllowed, isTaskPath, outOfScopeMessage, TASKS_FOLDER } from "../../../domain/task/task.ts";
 import type { ProjectFiles } from "../../../ports/project-files.ts";
 
 function resolveReadablePath(root: string, path: string): string {
@@ -21,21 +21,21 @@ function resolveReadablePath(root: string, path: string): string {
 }
 
 /** Project files, without dependencies, Git, Weldon state or environment files. */
-function projectFiles(dir: string): string[] {
+function projectFiles(dir: string, root = dir): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (["node_modules", ".git", ".weldon"].includes(entry.name) || entry.name.startsWith(".env")) return [];
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return projectFiles(path);
+    if (isTaskPath(relative(root, path).split(sep).join("/"))) return [];
+    if (entry.isDirectory()) return projectFiles(path, root);
     return entry.isFile() ? [path] : [];
   });
 }
 
 /** `git grep` is fast and skips what .gitignore does. `--no-index` also covers untracked files. */
 function search(root: string, pattern: string, limit: number): string[] {
-  const hidden = ["node_modules", ".git", ".weldon", ".env*"].flatMap((name) => [
-    `:(exclude,glob)**/${name}`,
-    `:(exclude,glob)**/${name}/**`,
-  ]);
+  const hidden = ["node_modules", ".git", ".weldon", ".env*"]
+    .flatMap((name) => [`:(exclude,glob)**/${name}`, `:(exclude,glob)**/${name}/**`])
+    .concat(`:(exclude)${TASKS_FOLDER}`);
   const args = [
     "grep",
     "--no-index",
@@ -84,10 +84,10 @@ function resolveWritablePath(root: string, path: string): string {
   const full = resolve(realpathSync(current), ...missing);
   if (!full.startsWith(base + sep)) throw new Error("Path is outside the project");
   // Case-insensitive because the default macOS filesystem is.
+  const inProject = relative(base, full);
   if (
-    relative(base, full)
-      .split(sep)
-      .some((part) => [".git", ".weldon"].includes(part.toLowerCase()))
+    inProject.split(sep).some((part) => [".git", ".weldon"].includes(part.toLowerCase())) ||
+    isTaskPath(inProject.split(sep).join("/").toLowerCase())
   ) {
     throw new Error("Weldon and Git state cannot be edited");
   }

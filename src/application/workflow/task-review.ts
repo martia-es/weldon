@@ -1,5 +1,12 @@
 // Verification and acceptance. Run by the harness for the human; none of this is a model tool.
-import { addHistory, criteria, parseSections, replaceSection, type Task } from "../../domain/task/task.ts";
+import {
+  addHistory,
+  criteria,
+  isTaskPath,
+  parseSections,
+  replaceSection,
+  type Task,
+} from "../../domain/task/task.ts";
 import { allowsNetwork } from "../../domain/workflow/methodology.ts";
 import { approve, type TransitionResult, transition } from "../../domain/workflow/transitions.ts";
 import { attr } from "../../ports/telemetry.ts";
@@ -33,7 +40,7 @@ export async function runChecks(
   // Otherwise the evidence would not describe the revision it is recorded against.
   const dirty = workspace.repository
     .uncommittedFiles(workspace.root)
-    .filter((file) => !file.split("/").includes(".weldon"));
+    .filter((file) => !file.split("/").includes(".weldon") && !isTaskPath(file));
   if (dirty.length > 0)
     throw new Error(`Commit or stash these changes before verifying: ${dirty.join(", ")}`);
   const head = currentCommit(workspace);

@@ -170,7 +170,7 @@ At each step, the model receives the general instructions, the methodology, proj
 
 If the conversation becomes too long, Weldon summarizes the older part and keeps the recent part. The task is reread from disk on each step, so its definition and decisions do not depend solely on the summary.
 
-Conversations are stored in your personal Weldon directory, and tasks in the project's `.weldon/tasks/` directory. There is no long-term memory module or search across past conversations.
+Conversations are stored in your personal Weldon directory, and tasks in the project's `docs/tasks/` directory. There is no long-term memory module or search across past conversations.
 
 ## 10. Practical limits
 

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { TASKS_FOLDER } from "../../../domain/task/task.ts";
 
 export const hasSandbox = () => process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec");
 
@@ -37,7 +38,11 @@ export function sandboxProfile(
     join(resolveSymlinks(home), ".npm"),
     join(resolveSymlinks(home), ".cache"),
   ];
-  const readOnlyPaths = [join(base, ".weldon"), join(resolveSymlinks(home), ".weldon")];
+  const readOnlyPaths = [
+    join(base, ".weldon"),
+    join(base, TASKS_FOLDER),
+    join(resolveSymlinks(home), ".weldon"),
+  ];
   const git = [join(base, ".git"), ...gitDirs(base)];
   // Denied explicitly, because the project may sit inside a writable folder.
   if (readOnly) readOnlyPaths.push(base);

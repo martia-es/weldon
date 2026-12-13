@@ -28,6 +28,11 @@ export const EDITABLE_SECTIONS = [
   "Rationale",
   ...NOTE_SECTIONS,
 ];
+/** Where task files live, relative to the project root. They are versioned with the code. */
+export const TASKS_FOLDER = "docs/tasks";
+/** True for a project-relative path inside the tasks folder. */
+export const isTaskPath = (file: string): boolean =>
+  file === TASKS_FOLDER || file.startsWith(`${TASKS_FOLDER}/`);
 /** Sections of a new task. */
 export const TEMPLATE_SECTIONS = [
   "Problem",

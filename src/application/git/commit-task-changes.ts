@@ -1,4 +1,10 @@
-import { isFileAllowed, outOfScopeMessage, type Task, writeScope } from "../../domain/task/task.ts";
+import {
+  isFileAllowed,
+  isTaskPath,
+  outOfScopeMessage,
+  type Task,
+  writeScope,
+} from "../../domain/task/task.ts";
 import { allowsNetwork } from "../../domain/workflow/methodology.ts";
 import type { Workspace } from "../workflow/workspace.ts";
 
@@ -10,9 +16,13 @@ export async function commitSessionChanges(
 ): Promise<string> {
   const { repository } = workspace;
   const topFolder = repository.topFolder(workspace.root);
-  const uncommitted = repository
-    .uncommittedFiles(topFolder)
-    .filter((file) => !file.split("/").some((part) => part === ".weldon" || part.startsWith(".env")));
+  const changed = repository.uncommittedFiles(topFolder);
+  const uncommitted = changed.filter(
+    (file) =>
+      !isTaskPath(file) && !file.split("/").some((part) => part === ".weldon" || part.startsWith(".env")),
+  );
+  // Task files travel with the work, so their history is versioned with the code.
+  const taskFiles = changed.filter(isTaskPath);
   const files = uncommitted.filter((file) => !workspace.preexistingChanges.has(file));
   const skipped = uncommitted.filter((file) => workspace.preexistingChanges.has(file));
   const note = skipped.length
@@ -28,7 +38,7 @@ export async function commitSessionChanges(
   if (outside.length) throw new Error(outOfScopeMessage(outside, allowed!));
 
   const fullMessage = `${message.trim()}\n\nWeldon-Task: ${task.meta.id}\nWeldon-Session: ${workspace.sessionId}`;
-  const { code, output } = await repository.commit(topFolder, files, fullMessage, {
+  const { code, output } = await repository.commit(topFolder, [...files, ...taskFiles], fullMessage, {
     signal,
     allowNetwork: allowsNetwork(workspace.methodology),
   });

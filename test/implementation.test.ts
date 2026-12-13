@@ -67,7 +67,7 @@ test("implementation tools exist only while in progress", () => {
 
 test("edit_file cannot touch state or leave the project", async () => {
   const { root, edit } = setup();
-  await assert.rejects(edit(".weldon/tasks/T-0001.md", "x"), /state/);
+  await assert.rejects(edit("docs/tasks/T-0001.md", "x"), /state/);
   await assert.rejects(edit(".GIT/hooks/pre-commit", "x"), /state/);
   await assert.rejects(edit("../outside.txt", "x"), /outside/);
   symlinkSync(join(root, "..", "weldon-dangling"), join(root, "link"));
@@ -79,11 +79,11 @@ test("edit_file cannot touch state or leave the project", async () => {
 
 test("the sandbox protects state and files outside the project", { skip: !hasSandbox() }, async () => {
   const { root, call } = setup();
-  const before = readFileSync(join(root, ".weldon/tasks/T-0001.md"), "utf8");
+  const before = readFileSync(join(root, "docs/tasks/T-0001.md"), "utf8");
   const outside = join(process.cwd(), "sandbox-escape.txt");
   for (const command of [
-    "echo forged >> .weldon/tasks/T-0001.md",
-    "echo forged >> .WELDON/tasks/T-0001.md",
+    "echo forged >> docs/tasks/T-0001.md",
+    "echo forged >> DOCS/tasks/T-0001.md",
     "mv .weldon moved",
     `mv "${root}" "${root}-moved"`,
     "echo x > .git/config",
@@ -91,7 +91,7 @@ test("the sandbox protects state and files outside the project", { skip: !hasSan
   ]) {
     await assert.rejects(call("bash", { command }), /Exit code/, command);
   }
-  assert.equal(readFileSync(join(root, ".weldon/tasks/T-0001.md"), "utf8"), before);
+  assert.equal(readFileSync(join(root, "docs/tasks/T-0001.md"), "utf8"), before);
   assert.ok(!existsSync(outside));
   assert.match(await call("bash", { command: "echo ok > made.txt && cat made.txt" }), /ok/);
 });
@@ -115,18 +115,18 @@ test("git_commit links the task and leaves earlier work alone", async () => {
   await edit("hello.txt", "hello\n");
   assert.match(await call("git_commit", { message: "Add greeting" }), /human\.txt/);
   assert.match(git("log", "-1", "--format=%B"), /Weldon-Task: T-0001\nWeldon-Session: s1/);
-  assert.equal(git("show", "--name-only", "--format=").trim(), "hello.txt");
+  assert.equal(git("show", "--name-only", "--format=").trim(), "docs/tasks/T-0001.md\nhello.txt");
   assert.equal(registry.load("T-0001").meta.commits.length, 1);
 });
 
 test("commit hooks cannot change Weldon state", { skip: !hasSandbox() }, async () => {
   const { root, call, edit } = setup();
   const hook = join(root, ".git/hooks/pre-commit");
-  writeFileSync(hook, "#!/bin/sh\necho forged >> .weldon/tasks/T-0001.md\n");
+  writeFileSync(hook, "#!/bin/sh\necho forged >> docs/tasks/T-0001.md\n");
   chmodSync(hook, 0o755);
   await edit("hello.txt", "hello\n");
   await call("git_commit", { message: "Add greeting" }).catch(() => {});
-  assert.doesNotMatch(readFileSync(join(root, ".weldon/tasks/T-0001.md"), "utf8"), /forged/);
+  assert.doesNotMatch(readFileSync(join(root, "docs/tasks/T-0001.md"), "utf8"), /forged/);
 });
 
 test("sandboxed commands cannot read the key file", { skip: !hasSandbox() }, () => {

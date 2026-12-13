@@ -5,9 +5,9 @@ Status: **Agreed** (2026-12-07).
 ## Location
 
 ```
-.weldon/
-  tasks/T-0001.md          # one file per task
-  tasks/archive/T-0000.md  # Done tasks, moved here
+docs/tasks/
+  T-0001.md          # one file per task
+  archive/T-0000.md  # Done tasks, moved here
 ```
 
 Task files are the source of truth and are versioned. The board is derived from them. Any index is local, regenerable, and not versioned.

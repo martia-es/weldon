@@ -4,6 +4,7 @@ import {
   isClosed,
   parseTask,
   serializeTask,
+  TASKS_FOLDER,
   type Task,
   type TaskType,
   TEMPLATE_SECTIONS,
@@ -17,7 +18,7 @@ export class FileTaskRegistry implements TaskRepository {
   readonly archive: string;
 
   constructor(projectRoot: string) {
-    this.dir = join(projectRoot, ".weldon", "tasks");
+    this.dir = join(projectRoot, TASKS_FOLDER);
     this.archive = join(this.dir, "archive");
   }
 
