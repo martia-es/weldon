@@ -8,7 +8,8 @@ import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-work
 import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { piProvider } from "../src/adapters/out/models/pi-ai.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
-import { memtraceSettings, memtraceTelemetry } from "../src/adapters/out/telemetry/memtrace.ts";
+import { otlpTelemetry, telemetrySettings } from "../src/adapters/out/telemetry/otlp.ts";
+import { redact } from "../src/adapters/out/telemetry/redaction.ts";
 import { runTurn } from "../src/application/agent/agent-loop.ts";
 import { Session } from "../src/application/agent/session.ts";
 import { observedRegistry } from "../src/application/telemetry/observe-application.ts";
@@ -23,15 +24,27 @@ function home(config: string): string {
 }
 
 test("nothing is sent unless the configuration turns it on", () => {
-  const env = { MEMTRACE_API_KEY: "k" };
-  assert.equal(memtraceSettings(home("model: a/b\n"), env), undefined);
-  assert.equal(memtraceSettings(home("memtrace: { enabled: false }\n"), env), undefined);
+  const env = { BACKEND_KEY: "k" };
+  assert.equal(telemetrySettings(home("model: a/b\n"), env), undefined);
+  assert.equal(telemetrySettings(home("telemetry: { enabled: false }\n"), env), undefined);
   const warnings: string[] = [];
+  const withKey = home("telemetry: { enabled: true, api_key_env: BACKEND_KEY }\n");
   assert.equal(
-    memtraceSettings(home("memtrace: { enabled: true }\n"), {}, (text) => warnings.push(text)),
+    telemetrySettings(withKey, {}, (text) => warnings.push(text)),
     undefined,
   );
-  assert.match(warnings[0]!, /MEMTRACE_API_KEY/);
+  assert.match(warnings[0]!, /BACKEND_KEY/);
+  assert.equal(telemetrySettings(withKey, env)?.apiKey, "k");
+  // A collector without authentication needs no key.
+  assert.equal(telemetrySettings(home("telemetry: { enabled: true }\n"), {})?.captureContent, false);
+  const allowed = home("telemetry: { enabled: true, capture_content: true }\n");
+  assert.equal(telemetrySettings(allowed, {})?.captureContent, true);
+});
+
+test("secrets are masked and long content is cut", () => {
+  const text = String(redact({ password: "hunter2", note: "key sk-abcdefghijklmnop1234" }));
+  assert.doesNotMatch(text, /hunter2|sk-abc/);
+  assert.match(String(redact("x".repeat(20_000))), /truncated/);
 });
 
 /** One turn that creates a task, returning the exported spans. */
@@ -53,19 +66,11 @@ async function traced(captureContent: boolean) {
     sessionId: "s1",
     preexistingChanges: new Set(),
   };
-  // The SDK reads this variable once, when it starts.
-  const previous = process.env.MEMTRACE_CAPTURE_CONTENT;
-  process.env.MEMTRACE_CAPTURE_CONTENT = String(captureContent);
-  try {
-    workspace.telemetry = await memtraceTelemetry(
-      { endpoint: "http://localhost:1", apiKey: "k" },
-      { sessionId: "s1", taskId: () => workspace.activeTaskId },
-      exporter as unknown as Parameters<typeof memtraceTelemetry>[2],
-    );
-  } finally {
-    if (previous === undefined) delete process.env.MEMTRACE_CAPTURE_CONTENT;
-    else process.env.MEMTRACE_CAPTURE_CONTENT = previous;
-  }
+  workspace.telemetry = await otlpTelemetry(
+    { endpoint: "http://localhost:1", captureContent },
+    { sessionId: "s1", taskId: () => workspace.activeTaskId },
+    exporter as unknown as Parameters<typeof otlpTelemetry>[2],
+  );
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
   const faux = fauxProvider();
   const models = createModels();
@@ -83,8 +88,6 @@ async function traced(captureContent: boolean) {
     signal: new AbortController().signal,
   });
   await workspace.telemetry.close();
-  // With a replaced exporter, the SDK does not wait for the last span.
-  await new Promise((done) => setTimeout(done, 20));
   return spans;
 }
 
@@ -105,6 +108,6 @@ test("a turn reports its model calls, tools and task changes, without content", 
 test("content is sent only when allowed", async () => {
   const spans = await traced(true);
   const turn = spans.find((s) => s.name === "turn")!.attributes;
-  assert.match(String(turn["memtrace.input"]), /Private request/);
-  assert.match(String(turn["memtrace.output"]), /Private answer/);
+  assert.match(String(turn["gen_ai.input.messages"]), /Private request/);
+  assert.match(String(turn["gen_ai.output.messages"]), /Private answer/);
 });

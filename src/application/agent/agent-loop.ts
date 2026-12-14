@@ -32,15 +32,17 @@ export async function runTurn(userMessage: string, options: RunOptions): Promise
   const { telemetry } = options.workspace;
   if (!telemetry) return runAgentLoop(userMessage, options);
 
-  const endTrace = telemetry.start("turn", "turn", { [attr.input]: userMessage });
+  const endTrace = telemetry.start("turn", "turn", { [attr.inputMessages]: userMessage });
   const messagesBefore = options.session.messages.length;
   try {
     const provider = observedProvider(options.provider, telemetry);
     const reachedStepLimit = await runAgentLoop(userMessage, { ...options, provider });
-    endTrace({ content: { [attr.output]: textShownToUser(options.session.messages.slice(messagesBefore)) } });
+    endTrace({
+      content: { [attr.outputMessages]: textShownToUser(options.session.messages.slice(messagesBefore)) },
+    });
     return reachedStepLimit;
   } catch (error) {
-    endTrace({ failed: true, content: { [attr.output]: String(error) } });
+    endTrace({ failed: true, content: { [attr.outputMessages]: String(error) } });
     throw error;
   }
 }
@@ -128,7 +130,7 @@ async function runToolCall(
     }
     endTrace?.({
       failed: isError,
-      attributes: { [attr.toolName]: toolCall.name },
+      attributes: { [attr.operation]: "execute_tool", [attr.toolName]: toolCall.name },
       content: { [attr.toolResult]: output },
     });
   }

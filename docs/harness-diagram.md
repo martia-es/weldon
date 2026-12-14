@@ -25,7 +25,7 @@ flowchart LR
             Validation --> Routing
         end
 
-        Obs["<b>Observability</b> — Every turn, tool call & task transition inspectable<br/><i>application/runtime/telemetry.ts · adapters/out/telemetry/memtrace.ts · adapters/out/storage/</i>"]
+        Obs["<b>Observability</b> — Every turn, tool call & task transition inspectable<br/><i>application/runtime/telemetry.ts · adapters/out/telemetry/otlp.ts · adapters/out/storage/</i>"]
 
         Context --> LLM
         Tools --> LLM

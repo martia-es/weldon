@@ -18,7 +18,7 @@ export function commandEnv(env = process.env): NodeJS.ProcessEnv {
   // NODE_TEST_CONTEXT would make a nested `node --test` exit 0 even when tests fail.
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^NODE_TEST_CONTEXT$/i.test(name),
+      ([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|OTLP.*HEADERS|^NODE_TEST_CONTEXT$/i.test(name),
     ),
   );
 }

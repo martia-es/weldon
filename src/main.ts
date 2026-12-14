@@ -20,7 +20,7 @@ import { createIsolation } from "./adapters/out/git/worktree.ts";
 import { activeModel, piCatalog } from "./adapters/out/models/pi-ai.ts";
 import { listSessions, sessionFile } from "./adapters/out/sessions/session-files.ts";
 import { FileTaskRegistry } from "./adapters/out/tasks/task-files.ts";
-import { memtraceSettings, memtraceTelemetry } from "./adapters/out/telemetry/memtrace.ts";
+import { otlpTelemetry, telemetrySettings } from "./adapters/out/telemetry/otlp.ts";
 import { Session } from "./application/agent/session.ts";
 import { preexistingChangesOnResume } from "./application/git/preexisting-changes.ts";
 import { runSetup } from "./application/onboarding/configure-weldon.ts";
@@ -93,11 +93,12 @@ function openWorkspace(
 
 /** Off unless the user's configuration turns it on. */
 async function enableTelemetry(workspace: Workspace): Promise<void> {
-  const settings = memtraceSettings();
+  const settings = telemetrySettings();
   if (!settings) return;
-  workspace.telemetry = await memtraceTelemetry(settings, {
+  workspace.telemetry = await otlpTelemetry(settings, {
     sessionId: workspace.sessionId,
     taskId: () => workspace.activeTaskId,
+    revision: currentCommit(workspace),
   });
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
 }

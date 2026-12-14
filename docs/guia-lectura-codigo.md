@@ -91,7 +91,8 @@ Lee estos archivos juntos, antes de profundizar en los menús:
 - [`initialize-project.ts`](../src/application/onboarding/initialize-project.ts): `runInit` dirige la configuración del proyecto; `chooseMethodology`, `askChecks`, `askDelivery` y `completeMethodology` reúnen decisiones; `buildMethodology` construye el resultado y `offerGitignore` ofrece ignorar los archivos de Weldon.
 - [`configure-weldon.ts`](../src/application/onboarding/configure-weldon.ts): `runSetup` dirige la configuración personal; las funciones `choose*`, `askKey`, `saveChoice`, `offerTest` y `offerPersonalMethodology` gestionan modelo, credenciales y metodología.
 - [`observe-application.ts`](../src/application/telemetry/observe-application.ts): `observedProvider` envuelve llamadas al modelo; `observedRegistry` observa cambios en tareas; `changes` calcula diferencias para eventos. La lógica principal sigue funcionando a través de los puertos.
-- [`memtrace.ts`](../src/adapters/out/telemetry/memtrace.ts): `memtraceSettings` lee configuración y `memtraceTelemetry` conecta el puerto de telemetría con MemTrace. Busca `start` y `close` para seguir el ciclo de trazas.
+- [`otlp.ts`](../src/adapters/out/telemetry/otlp.ts): `telemetrySettings` lee la configuración y `otlpTelemetry` envía el puerto de telemetría como trazas OpenTelemetry a cualquier backend. Busca `start` y `close` para seguir el ciclo de trazas.
+- [`redaction.ts`](../src/adapters/out/telemetry/redaction.ts): `redact` oculta secretos y recorta el contenido antes de enviarlo.
 
 ## Séptima vuelta: terminal
 
@@ -126,7 +127,7 @@ Los contratos de [`src/ports/`](../src/ports/) definen tipos e interfaces, así 
 | [prompter.ts](../src/ports/setup-prompter.ts) | Preguntas del asistente de configuración | `ui/prompt.ts` |
 | [project-setup.ts](../src/ports/project-setup.ts) | Operaciones de inicialización del proyecto | `storage/project-setup.ts` |
 | [user-settings.ts](../src/ports/user-settings.ts) | Ajustes y credenciales personales | `storage/user-settings.ts` |
-| [telemetry.ts](../src/ports/telemetry.ts) | Trazas y resultados observados | `telemetry/memtrace.ts` |
+| [telemetry.ts](../src/ports/telemetry.ts) | Trazas y resultados observados | `telemetry/otlp.ts` |
 
 ## Pruebas: leer el comportamiento con ejemplos
 
@@ -390,9 +391,13 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 [`Task`](../src/adapters/out/tasks/task-files.ts#L7) · [`TaskType`](../src/adapters/out/tasks/task-files.ts#L8) · [`FileTaskRegistry`](../src/adapters/out/tasks/task-files.ts#L15) · [`constructor`](../src/adapters/out/tasks/task-files.ts#L19) · [`create`](../src/adapters/out/tasks/task-files.ts#L24) · [`load`](../src/adapters/out/tasks/task-files.ts#L51) · [`save`](../src/adapters/out/tasks/task-files.ts#L59) · [`list`](../src/adapters/out/tasks/task-files.ts#L70) · [`ids`](../src/adapters/out/tasks/task-files.ts#L75)
 
-### [src/adapters/out/telemetry/memtrace.ts](../src/adapters/out/telemetry/memtrace.ts)
+### [src/adapters/out/telemetry/otlp.ts](../src/adapters/out/telemetry/otlp.ts)
 
-[`MemTraceSettings`](../src/adapters/out/telemetry/memtrace.ts#L9) · [`memtraceSettings`](../src/adapters/out/telemetry/memtrace.ts#L28) · [`memtraceTelemetry`](../src/adapters/out/telemetry/memtrace.ts#L49) · [`start`](../src/adapters/out/telemetry/memtrace.ts#L69)
+[`TelemetrySettings`](../src/adapters/out/telemetry/otlp.ts#L12) · [`telemetrySettings`](../src/adapters/out/telemetry/otlp.ts#L26) · [`otlpTelemetry`](../src/adapters/out/telemetry/otlp.ts#L58) · [`start`](../src/adapters/out/telemetry/otlp.ts#L95)
+
+### [src/adapters/out/telemetry/redaction.ts](../src/adapters/out/telemetry/redaction.ts)
+
+[`scrub`](../src/adapters/out/telemetry/redaction.ts#L27) · [`redact`](../src/adapters/out/telemetry/redaction.ts#L30)
 
 ### [src/application/agent/agent-loop.ts](../src/application/agent/agent-loop.ts)
 
@@ -668,7 +673,7 @@ El índice enlaza declaraciones detectadas en los archivos actuales. Las funcion
 
 ### [test/telemetry.test.ts](../test/telemetry.test.ts)
 
-[`home`](../test/telemetry.test.ts#L18) · [`traced`](../test/telemetry.test.ts#L39) · [`export`](../test/telemetry.test.ts#L42)
+[`home`](../test/telemetry.test.ts#L19) · [`traced`](../test/telemetry.test.ts#L49) · [`export`](../test/telemetry.test.ts#L52)
 
 ### [test/ui.test.ts](../test/ui.test.ts)
 

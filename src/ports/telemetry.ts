@@ -4,6 +4,8 @@ export type StepKind = "turn" | "model" | "tool" | "check" | "task";
 
 /** Attribute names: OpenTelemetry's GenAI conventions (`gen_ai.*`), `weldon.*` for what they do not cover. */
 export const attr = {
+  conversationId: "gen_ai.conversation.id",
+  sessionId: "weldon.session.id",
   toolName: "gen_ai.tool.name",
   toolArguments: "gen_ai.tool.call.arguments",
   toolResult: "gen_ai.tool.call.result",
@@ -21,9 +23,6 @@ export const attr = {
   taskType: "weldon.task.type",
   taskStatus: "weldon.task.status",
   checkExitCode: "weldon.check.exit_code",
-  /** Shown by MemTrace for steps that have no standard name, such as a turn or a check. */
-  input: "memtrace.input",
-  output: "memtrace.output",
 } as const;
 
 /** Facts about a step, never content: they are always sent. */

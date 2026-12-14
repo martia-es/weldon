@@ -48,7 +48,7 @@ export async function runChecks(
 
   const results: CheckResult[] = [];
   for (const [check, command] of Object.entries(workspace.methodology.checks)) {
-    const end = workspace.telemetry?.start("check", `check ${check}`, { [attr.input]: command });
+    const end = workspace.telemetry?.start("check", `check ${check}`, { [attr.toolArguments]: command });
     const { code, output } = await workspace.runner.run({
       argv: ["/bin/bash", "-c", command],
       cwd: workspace.root,
@@ -61,7 +61,7 @@ export async function runChecks(
     end?.({
       failed: code !== 0,
       attributes: { [attr.taskId]: id, [attr.checkExitCode]: code },
-      content: { [attr.output]: output },
+      content: { [attr.toolResult]: output },
     });
     results.push({ check, command, passed: code === 0, output });
     const current = workspace.registry.load(id);

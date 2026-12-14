@@ -38,7 +38,7 @@ Checks require no uncommitted changes outside `.weldon/`. A new commit makes ear
 
 ## Telemetry
 
-Optional export of traces to MemTrace, through the `Telemetry` port. Off unless the user's own configuration enables it; content is excluded unless allowed there too. It is for observing the harness: task files and Git remain the record.
+Optional export of OpenTelemetry traces (OTLP, any backend), through the `Telemetry` port. Off unless the user's own configuration enables it; content is excluded unless allowed there too. It is for observing the harness: task files and Git remain the record.
 
 ## Limits
 
