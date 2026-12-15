@@ -99,11 +99,15 @@ function openWorkspace(
 async function enableTelemetry(workspace: Workspace): Promise<void> {
   const settings = telemetrySettings();
   if (!settings) return;
-  workspace.telemetry = await otlpTelemetry(settings, {
+  const context = {
     sessionId: workspace.sessionId,
     taskId: () => workspace.activeTaskId,
     revision: currentCommit(workspace),
-  });
+  };
+  workspace.telemetry =
+    settings.backend === "memtrace"
+      ? await (await import("./adapters/out/telemetry/memtrace.ts")).memtraceTelemetry(settings, context)
+      : await otlpTelemetry(settings, context);
   workspace.registry = observedRegistry(workspace.registry, workspace.telemetry);
 }
 

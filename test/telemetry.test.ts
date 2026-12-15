@@ -41,6 +41,22 @@ test("nothing is sent unless the configuration turns it on", () => {
   assert.equal(telemetrySettings(allowed, {})?.captureContent, true);
 });
 
+test("the backend is chosen in the configuration", () => {
+  assert.equal(telemetrySettings(home("telemetry: { enabled: true }\n"), {})?.backend, "otlp");
+  assert.equal(
+    telemetrySettings(home("telemetry: { enabled: true, backend: memtrace }\n"), {})?.backend,
+    "memtrace",
+  );
+  const warnings: string[] = [];
+  assert.equal(
+    telemetrySettings(home("telemetry: { enabled: true, backend: nope }\n"), {}, (text) =>
+      warnings.push(text),
+    ),
+    undefined,
+  );
+  assert.match(warnings[0]!, /nope/);
+});
+
 test("secrets are masked and long content is cut", () => {
   const text = String(redact({ password: "hunter2", note: "key sk-abcdefghijklmnop1234" }));
   assert.doesNotMatch(text, /hunter2|sk-abc/);
@@ -67,7 +83,7 @@ async function traced(captureContent: boolean) {
     preexistingChanges: new Set(),
   };
   workspace.telemetry = await otlpTelemetry(
-    { endpoint: "http://localhost:1", captureContent },
+    { endpoint: "http://localhost:1", captureContent, backend: "otlp" },
     { sessionId: "s1", taskId: () => workspace.activeTaskId },
     exporter as unknown as Parameters<typeof otlpTelemetry>[2],
   );

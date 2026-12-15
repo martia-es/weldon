@@ -15,6 +15,8 @@ export interface TelemetrySettings {
   /** Sent as `Authorization: Bearer`. */
   apiKey?: string;
   captureContent: boolean;
+  /** Which adapter of the Telemetry port to use. */
+  backend: "otlp" | "memtrace";
 }
 
 const DEFAULT_ENDPOINT = "http://localhost:4318";
@@ -33,6 +35,10 @@ export function telemetrySettings(
   if (file?.memtrace && !file.telemetry)
     warn("`memtrace:` in ~/.weldon/config.yaml is no longer read; use `telemetry:` (see the README).");
   const config = file?.telemetry;
+  if (config?.backend !== undefined && !["otlp", "memtrace"].includes(config.backend))
+    return void warn(
+      `Unknown telemetry backend "${config.backend}": use "otlp" or "memtrace". Nothing will be sent.`,
+    );
   if (config?.enabled !== true) return;
   const variable: string | undefined = config.api_key_env;
   const apiKey = variable ? env[variable] : undefined;
@@ -45,6 +51,7 @@ export function telemetrySettings(
     apiKey,
     // Messages, code and outputs stay out unless the user asks for them.
     captureContent: config.capture_content === true,
+    backend: config.backend ?? "otlp",
   };
 }
 
@@ -78,7 +85,7 @@ export async function otlpTelemetry(
   const provider = new BasicTracerProvider({
     resource: resourceFromAttributes({
       "service.name": "weldon",
-      ...(context.revision && { "vcs.repository.ref.revision": context.revision }),
+      ...(context.revision && { "vcs.ref.head.revision": context.revision }),
     }),
     // A replaced exporter (in tests) receives each span as it ends.
     spanProcessors: [spanExporter ? new SimpleSpanProcessor(exporter) : new BatchSpanProcessor(exporter)],

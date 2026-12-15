@@ -156,19 +156,20 @@ providers:
 
 ### Traces (optional)
 
-Off by default. Weldon sends OpenTelemetry traces (OTLP over HTTP) to any backend that accepts them. Add this to `~/.weldon/config.yaml`:
+Off by default. Weldon reports through a port with two adapters, chosen by `backend`: `otlp` (default) sends OpenTelemetry traces (OTLP over HTTP) to any backend that accepts them; `memtrace` uses the MemTrace SDK. Add this to `~/.weldon/config.yaml`:
 
 ```yaml
 telemetry:
   enabled: true
   endpoint: http://localhost:4318  # default; /v1/traces is added
   api_key_env: MY_BACKEND_KEY      # optional, sent as Authorization: Bearer
+  backend: otlp                    # otlp | memtrace
   capture_content: false           # default; true also sends messages, code and outputs
 ```
 
 and the key, if any, to `~/.weldon/.env`. For other authentication headers use `OTEL_EXPORTER_OTLP_HEADERS` there. A project cannot turn this on or change where data goes.
 
-For [MemTrace](https://github.com/martia-es/memtrace): `endpoint: http://localhost:8080/api/v1/ingest` and `api_key_env: MEMTRACE_API_KEY`, the API key of your experiment.
+For [MemTrace](https://github.com/martia-es/memtrace): `backend: memtrace`, `endpoint: http://localhost:8080/api/v1/ingest` and `api_key_env: MEMTRACE_API_KEY`, the API key of your experiment. Plain OTLP to MemTrace also works with `backend: otlp`.
 
 Each message you send is a trace with its model calls (tokens and estimated cost) and tools. Checks and task changes are reported too. Everything carries the session and task IDs, and the commit of the folder Weldon started in.
 
