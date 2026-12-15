@@ -35,17 +35,29 @@ test("nothing is sent unless the configuration turns it on", () => {
   );
   assert.match(warnings[0]!, /BACKEND_KEY/);
   assert.equal(telemetrySettings(withKey, env)?.apiKey, "k");
-  // A collector without authentication needs no key.
-  assert.equal(telemetrySettings(home("telemetry: { enabled: true }\n"), {})?.captureContent, false);
-  const allowed = home("telemetry: { enabled: true, capture_content: true }\n");
+  // MemTrace is the default and needs the key of its experiment.
+  assert.equal(
+    telemetrySettings(home("telemetry: { enabled: true }\n"), {}, () => {}),
+    undefined,
+  );
+  assert.equal(
+    telemetrySettings(home("telemetry: { enabled: true }\n"), { MEMTRACE_API_KEY: "m" })?.captureContent,
+    false,
+  );
+  // A generic collector without authentication needs no key.
+  const collector = home("telemetry: { enabled: true, backend: otlp }\n");
+  assert.equal(telemetrySettings(collector, {})?.captureContent, false);
+  const allowed = home("telemetry: { enabled: true, backend: otlp, capture_content: true }\n");
   assert.equal(telemetrySettings(allowed, {})?.captureContent, true);
 });
 
 test("the backend is chosen in the configuration", () => {
-  assert.equal(telemetrySettings(home("telemetry: { enabled: true }\n"), {})?.backend, "otlp");
-  assert.equal(
-    telemetrySettings(home("telemetry: { enabled: true, backend: memtrace }\n"), {})?.backend,
-    "memtrace",
+  const env = { MEMTRACE_API_KEY: "m" };
+  assert.equal(telemetrySettings(home("telemetry: { enabled: true }\n"), env)?.backend, "memtrace");
+  assert.equal(telemetrySettings(home("telemetry: { enabled: true, backend: otlp }\n"), {})?.backend, "otlp");
+  assert.match(
+    telemetrySettings(home("telemetry: { enabled: true }\n"), env)!.endpoint,
+    /8080\/api\/v1\/ingest/,
   );
   const warnings: string[] = [];
   assert.equal(
@@ -119,6 +131,13 @@ test("a turn reports its model calls, tools and task changes, without content", 
   assert.ok(spans.every((s) => s.attributes["gen_ai.conversation.id"] === "s1"));
   assert.equal(spans.find((s) => s.name === "turn")!.attributes["weldon.task.id"], "T-0001");
   assert.doesNotMatch(JSON.stringify(spans.map((s) => s.attributes)), /Private/);
+});
+
+test("the turn is an agent invocation and the task change carries its facts", async () => {
+  const spans = await traced(false);
+  assert.equal(spans.find((s) => s.name === "turn")!.attributes["gen_ai.operation.name"], "invoke_agent");
+  const created = spans.find((s) => s.name === "task created")!.attributes;
+  assert.equal(created["weldon.task.id"], "T-0001");
 });
 
 test("content is sent only when allowed", async () => {

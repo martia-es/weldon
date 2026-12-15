@@ -2,7 +2,7 @@
 
 export type StepKind = "turn" | "model" | "tool" | "check" | "task";
 
-/** Attribute names: OpenTelemetry's GenAI conventions (`gen_ai.*`), `weldon.*` for what they do not cover. */
+/** Attribute names: OpenTelemetry's own conventions (`gen_ai.*`, `vcs.*`, `process.*`), `weldon.*` for what they do not cover. See docs/design/08-telemetry-standard.md. */
 export const attr = {
   conversationId: "gen_ai.conversation.id",
   sessionId: "weldon.session.id",
@@ -22,7 +22,30 @@ export const attr = {
   taskId: "weldon.task.id",
   taskType: "weldon.task.type",
   taskStatus: "weldon.task.status",
-  checkExitCode: "weldon.check.exit_code",
+  exitCode: "process.exit.code",
+  revision: "vcs.ref.head.revision",
+  containerId: "container.id",
+  branch: "vcs.ref.head.name",
+  changeId: "vcs.change.id",
+  checkName: "weldon.check.name",
+  checkCommand: "weldon.check.command",
+  transitionFrom: "weldon.transition.from",
+  transitionTo: "weldon.transition.to",
+  transitionUnmet: "weldon.transition.unmet",
+  approvalKind: "weldon.approval.kind",
+  approvalDecision: "weldon.approval.decision",
+  approvalBy: "weldon.approval.by",
+  approvalRevision: "weldon.approval.revision",
+  approvalReason: "weldon.approval.reason",
+  sandboxKind: "weldon.sandbox.kind",
+  sandboxNetwork: "weldon.sandbox.network",
+  sandboxNetworkAllowed: "weldon.sandbox.network_allowed",
+  sandboxDenied: "weldon.sandbox.denied",
+  changeFiles: "weldon.change.files",
+  changeInScope: "weldon.change.in_scope",
+  changeOutside: "weldon.change.outside",
+  deliveryMode: "weldon.delivery.mode",
+  deliveryPublished: "weldon.delivery.published",
 } as const;
 
 /** Facts about a step, never content: they are always sent. */

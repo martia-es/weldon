@@ -6,6 +6,7 @@ import {
   writeScope,
 } from "../../domain/task/task.ts";
 import { allowsNetwork } from "../../domain/workflow/methodology.ts";
+import { attr } from "../../ports/telemetry.ts";
 import type { Workspace } from "../workflow/workspace.ts";
 
 export async function commitSessionChanges(
@@ -35,7 +36,23 @@ export async function commitSessionChanges(
   const outside = files.filter(
     (file) => !isFileAllowed(allowed, repository.relativeToRoot(workspace.root, topFolder, file)),
   );
-  if (outside.length) throw new Error(outOfScopeMessage(outside, allowed!));
+  const change = (inScope: boolean, outsideFiles: string[] = []) =>
+    workspace.telemetry?.start(
+      "task",
+      "task change",
+    )({
+      failed: !inScope,
+      attributes: {
+        [attr.taskId]: task.meta.id,
+        [attr.changeFiles]: files,
+        [attr.changeInScope]: inScope,
+        [attr.changeOutside]: outsideFiles,
+      },
+    });
+  if (outside.length) {
+    change(false, outside);
+    throw new Error(outOfScopeMessage(outside, allowed!));
+  }
 
   const fullMessage = `${message.trim()}\n\nWeldon-Task: ${task.meta.id}\nWeldon-Session: ${workspace.sessionId}`;
   const { code, output } = await repository.commit(topFolder, [...files, ...taskFiles], fullMessage, {
@@ -43,6 +60,7 @@ export async function commitSessionChanges(
     allowNetwork: allowsNetwork(workspace.methodology),
   });
   if (code !== 0) throw new Error(`Commit failed\n${output}`);
+  change(true);
 
   const hash = repository.headCommit(topFolder)!;
   const current = workspace.registry.load(task.meta.id);

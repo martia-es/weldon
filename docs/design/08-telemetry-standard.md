@@ -1,6 +1,6 @@
 # 08 · Telemetry: what Weldon reports and with which names
 
-Status: proposal, nothing here is implemented yet.
+Status: implemented in the port and both adapters, except where marked "pending". The default backend is `memtrace`.
 
 ## Principle
 
@@ -39,16 +39,22 @@ Not confirmed: the full definitions of `vcs.ref.head.*` (only their replacement 
 
 ## 3. Not covered: `weldon.*`
 
+Spans are `task …` (workflow events), `check <name>`, and the tool span of `bash`.
+
 | Fact | Where | Attributes |
 | --- | --- | --- |
-| Task | every span (today) | `weldon.task.id`, `weldon.task.type`, `weldon.task.status`, `weldon.session.id` |
-| Transition | span `task` | `weldon.transition.from`, `.to`, `.actor` (`human` or `agent`), `.unmet[]` (gates that failed) |
-| Approval | span `task` | `weldon.approval.kind` (`definition`, `result`), `.decision` (`approved`, `rejected`), `.revision` |
-| Check | span `check` | `weldon.check.name`, `.command`; exit code as in section 2 |
-| Sandbox command | span `tool` for `run_command` | `weldon.sandbox.kind` (`os`, `container`, `none`), `.network` (`none`, `setup`, `all`), `.denied` |
-| Change | span `tool` for commit | `weldon.change.files[]`, `.in_scope` (bool), `.outside[]` |
-| Delivery | span `task` | `weldon.delivery.mode` (`pr`, `local`), `.imported` (bool) |
-| Cost | model spans | `weldon.cost_usd` (today) |
+| Task | every span | `weldon.task.id`, `.type`, `.status`, `weldon.session.id` |
+| Transition done | `task <from> → <to>` | `weldon.transition.from`, `.to` |
+| Transition refused | `task transition refused` (failed) | `weldon.transition.from`, `.to`, `.unmet[]` (gates that failed). Only for the agent's `request_transition`; refusals in the menus are pending |
+| Approval | `task <kind> approved`, `task result rejected` | `weldon.approval.kind`, `.decision`, `.by`, `.revision`; `.reason` is content |
+| Check | `check <name>` | `weldon.check.name`, `.command`, `process.exit.code` |
+| Sandbox | tool span `bash` | `weldon.sandbox.kind` (`local`, `container`), `.network` (`none`, `setup`, `all`), `.network_allowed` (for that command), `.denied` (the user refused to run it unisolated) |
+| Change | `task change` (failed if out of scope) | `weldon.change.files[]`, `.in_scope`, `.outside[]` |
+| Delivery | `task delivery` | `weldon.delivery.mode`, `.published`, `vcs.ref.head.name`, `vcs.change.id` |
+| Commit | `task commit <hash>` | `vcs.ref.head.revision` |
+| Cost | model spans | `weldon.cost_usd` |
+
+Not reported yet: who made a transition (`actor`), `container.id`, and whether the commits were imported from the container.
 
 Free text (reasons for rejecting or cancelling, command lines) is content: it follows `capture_content` and is masked like the rest.
 

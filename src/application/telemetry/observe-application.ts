@@ -2,7 +2,7 @@
 import type { Task } from "../../domain/task/task.ts";
 import type { ModelProvider } from "../../ports/language-model.ts";
 import type { TaskRepository } from "../../ports/task-repository.ts";
-import { attr, type Telemetry } from "../../ports/telemetry.ts";
+import { type Attributes, attr, type Telemetry } from "../../ports/telemetry.ts";
 
 export function observedProvider(provider: ModelProvider, telemetry: Telemetry): ModelProvider {
   return {
@@ -40,25 +40,41 @@ export function observedProvider(provider: ModelProvider, telemetry: Telemetry):
   };
 }
 
-/** What changed between two versions of a task, in the words of the workflow. */
-function changes(before: Task, after: Task): string[] {
+/** What changed between two versions of a task, in the words of the workflow, with its facts. */
+function changes(before: Task, after: Task): { name: string; attributes: Attributes }[] {
   const was = before.meta;
   const now = after.meta;
-  const found: string[] = [];
-  if (was.status !== now.status) found.push(`${was.status} → ${now.status}`);
-  if (!was.blocked !== !now.blocked) found.push(now.blocked ? "blocked" : "unblocked");
-  for (const approval of now.approvals.slice(was.approvals.length)) found.push(`${approval.kind} approved`);
-  for (const commit of now.commits.slice(was.commits.length)) found.push(`commit ${commit.slice(0, 8)}`);
+  const found: { name: string; attributes: Attributes }[] = [];
+  if (was.status !== now.status)
+    found.push({
+      name: `${was.status} → ${now.status}`,
+      attributes: { [attr.transitionFrom]: was.status, [attr.transitionTo]: now.status },
+    });
+  if (!was.blocked !== !now.blocked)
+    found.push({ name: now.blocked ? "blocked" : "unblocked", attributes: {} });
+  for (const approval of now.approvals.slice(was.approvals.length))
+    found.push({
+      name: `${approval.kind} approved`,
+      attributes: {
+        [attr.approvalKind]: approval.kind,
+        [attr.approvalDecision]: "approved",
+        [attr.approvalBy]: approval.by,
+        [attr.approvalRevision]: approval.revision,
+      },
+    });
+  for (const commit of now.commits.slice(was.commits.length))
+    found.push({ name: `commit ${commit.slice(0, 8)}`, attributes: { [attr.revision]: commit } });
   return found;
 }
 
 export function observedRegistry(registry: TaskRepository, telemetry: Telemetry): TaskRepository {
-  const report = (task: Task, change: string) =>
+  const report = (task: Task, change: string, facts: Attributes = {}) =>
     telemetry.start(
       "task",
       `task ${change}`,
     )({
       attributes: {
+        ...facts,
         [attr.taskId]: task.meta.id,
         [attr.taskType]: task.meta.type,
         [attr.taskStatus]: task.meta.status,
@@ -75,7 +91,7 @@ export function observedRegistry(registry: TaskRepository, telemetry: Telemetry)
     save(task) {
       const before = registry.load(task.meta.id);
       registry.save(task);
-      for (const change of changes(before, task)) report(task, change);
+      for (const change of changes(before, task)) report(task, change.name, change.attributes);
     },
   };
 }

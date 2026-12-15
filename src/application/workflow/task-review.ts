@@ -60,7 +60,12 @@ export async function runChecks(
     });
     end?.({
       failed: code !== 0,
-      attributes: { [attr.taskId]: id, [attr.checkExitCode]: code },
+      attributes: {
+        [attr.taskId]: id,
+        [attr.checkName]: check,
+        [attr.checkCommand]: command,
+        [attr.exitCode]: code,
+      },
       content: { [attr.toolResult]: output },
     });
     results.push({ check, command, passed: code === 0, output });
@@ -120,5 +125,13 @@ export function rejectResult(workspace: Workspace, id: string, reason: string): 
     body: addHistory(result.task.body, `${date} result rejected: ${reason.replace(/\s+/g, " ")}`),
   };
   workspace.registry.save(next);
+  workspace.telemetry?.start("task", "task result rejected", { [attr.approvalReason]: reason })({
+    attributes: {
+      [attr.taskId]: id,
+      [attr.approvalKind]: "result",
+      [attr.approvalDecision]: "rejected",
+      [attr.approvalRevision]: currentCommit(workspace) ?? "",
+    },
+  });
   return next;
 }

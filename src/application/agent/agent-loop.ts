@@ -1,6 +1,8 @@
 // The agent loop: send the conversation to the model, run the tools it asks for, and repeat until it just answers.
 
+import { allowsNetwork } from "../../domain/workflow/methodology.ts";
 import type { AssistantMessage, Message, ModelProvider } from "../../ports/language-model.ts";
+import { CommandDeclined } from "../../ports/process-executor.ts";
 import { attr } from "../../ports/telemetry.ts";
 import { uncommittedSessionFiles } from "../git/preexisting-changes.ts";
 import { observedProvider } from "../telemetry/observe-application.ts";
@@ -38,11 +40,16 @@ export async function runTurn(userMessage: string, options: RunOptions): Promise
     const provider = observedProvider(options.provider, telemetry);
     const reachedStepLimit = await runAgentLoop(userMessage, { ...options, provider });
     endTrace({
+      attributes: { [attr.operation]: "invoke_agent" },
       content: { [attr.outputMessages]: textShownToUser(options.session.messages.slice(messagesBefore)) },
     });
     return reachedStepLimit;
   } catch (error) {
-    endTrace({ failed: true, content: { [attr.outputMessages]: String(error) } });
+    endTrace({
+      failed: true,
+      attributes: { [attr.operation]: "invoke_agent" },
+      content: { [attr.outputMessages]: String(error) },
+    });
     throw error;
   }
 }
@@ -122,15 +129,21 @@ async function runToolCall(
     const endTrace = workspace.telemetry?.start("tool", toolCall.name, {
       [attr.toolArguments]: toolCall.arguments,
     });
+    let declined = false;
     try {
       output = await runTool(workspace, toolCall.name, toolCall.arguments, signal);
       isError = false;
     } catch (error) {
+      declined = error instanceof CommandDeclined;
       output = error instanceof Error ? error.message : String(error);
     }
     endTrace?.({
       failed: isError,
-      attributes: { [attr.operation]: "execute_tool", [attr.toolName]: toolCall.name },
+      attributes: {
+        [attr.operation]: "execute_tool",
+        [attr.toolName]: toolCall.name,
+        ...(toolCall.name === "bash" && sandboxFacts(workspace.methodology, declined)),
+      },
       content: { [attr.toolResult]: output },
     });
   }
@@ -155,4 +168,14 @@ function textShownToUser(messages: Message[]): string {
         : [],
     )
     .join("\n\n");
+}
+
+/** How a command was isolated: what the user configured, and whether they refused to run it unisolated. */
+function sandboxFacts(methodology: Workspace["methodology"], declined: boolean) {
+  return {
+    [attr.sandboxKind]: methodology.sandbox ?? "local",
+    [attr.sandboxNetwork]: methodology.network ?? "setup",
+    [attr.sandboxNetworkAllowed]: allowsNetwork(methodology),
+    [attr.sandboxDenied]: declined,
+  };
 }

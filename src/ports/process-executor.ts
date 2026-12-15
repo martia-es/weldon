@@ -23,3 +23,6 @@ export interface RunRequest {
 export interface CommandExecutor {
   run(request: RunRequest): Promise<RunResult>;
 }
+
+/** The user did not allow a command that could not be isolated. */
+export class CommandDeclined extends Error {}

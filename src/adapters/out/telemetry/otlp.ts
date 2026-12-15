@@ -19,7 +19,10 @@ export interface TelemetrySettings {
   backend: "otlp" | "memtrace";
 }
 
-const DEFAULT_ENDPOINT = "http://localhost:4318";
+const DEFAULT_ENDPOINTS = {
+  otlp: "http://localhost:4318",
+  memtrace: "http://localhost:8080/api/v1/ingest",
+};
 
 /**
  * Read from the user's configuration only, so that a repository cannot decide where data goes.
@@ -40,18 +43,21 @@ export function telemetrySettings(
       `Unknown telemetry backend "${config.backend}": use "otlp" or "memtrace". Nothing will be sent.`,
     );
   if (config?.enabled !== true) return;
-  const variable: string | undefined = config.api_key_env;
+  const backend: TelemetrySettings["backend"] = config.backend ?? "memtrace";
+  // MemTrace always needs the key of its experiment; a generic collector may not.
+  const variable: string | undefined =
+    config.api_key_env ?? (backend === "memtrace" ? "MEMTRACE_API_KEY" : undefined);
   const apiKey = variable ? env[variable] : undefined;
   if (variable && !apiKey)
     return void warn(
       `Telemetry is enabled but ${variable} is not set (add it to ~/.weldon/.env): nothing will be sent.`,
     );
   return {
-    endpoint: config.endpoint ?? DEFAULT_ENDPOINT,
+    endpoint: config.endpoint ?? DEFAULT_ENDPOINTS[backend],
     apiKey,
     // Messages, code and outputs stay out unless the user asks for them.
     captureContent: config.capture_content === true,
-    backend: config.backend ?? "otlp",
+    backend,
   };
 }
 
