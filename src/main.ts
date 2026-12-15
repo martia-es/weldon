@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repl, sendToAgent } from "./adapters/in/cli/conversation.ts";
 import { chooseSession } from "./adapters/in/cli/resume-session.ts";
+import { runSandboxCommand } from "./adapters/in/cli/sandbox-command.ts";
 import { logo, welcome } from "./adapters/in/cli/ui/banner.ts";
 import { activityLine, history } from "./adapters/in/cli/ui/render-conversation.ts";
 import { terminalPrompter } from "./adapters/in/cli/ui/setup-prompts.ts";
@@ -38,6 +39,7 @@ const USAGE = `Usage:
   weldon          start working on the project in this folder
   weldon --resume [id]  choose a past session of this folder and continue it
   weldon init     choose the methodology for this project
+  weldon sandbox  inspect the containers of this project (weldon sandbox list)
   weldon setup    choose the model, API key and personal methodology
   weldon --version, -v  print the version and exit`;
 
@@ -57,6 +59,7 @@ async function runSubcommand(subcommand: string): Promise<number> {
     printVersion();
     return 0;
   }
+  if (subcommand === "sandbox") return runSandboxCommand(process.argv.slice(3), root);
   if (subcommand === "setup" || subcommand === "init") console.log(logo());
   if (subcommand === "setup") await setup();
   else if (subcommand === "init") await runInit(terminalPrompter(), projectSetup(root));

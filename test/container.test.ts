@@ -4,9 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { runSandboxCommand } from "../src/adapters/in/cli/sandbox-command.ts";
 import { containerName, containerState } from "../src/adapters/out/container/container.ts";
 import { createContainerIsolation } from "../src/adapters/out/container/container-isolation.ts";
 import { findEngine } from "../src/adapters/out/container/engine.ts";
+import { listCaches, removeImage } from "../src/adapters/out/container/sandboxes.ts";
 import { createEnvironment } from "../src/adapters/out/environment.ts";
 import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
 import { runTool } from "../src/application/agent/tools/tool-registry.ts";
@@ -133,4 +135,68 @@ test("sandbox: container needs a branch to bring the work out", () => {
   assert.throws(() => parseMethodology(text("sandbox: container\n")), /needs a branch/);
   assert.throws(() => parseMethodology(text("sandbox: vm\n")), /unknown sandbox/);
   assert.equal(parseMethodology(text("sandbox: local\n")).sandbox, "local");
+});
+
+/** What a command prints, and its exit code. */
+function capture(run: () => number): { code: number; out: string } {
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...args) => void lines.push(args.join(" "));
+  try {
+    return { code: run(), out: lines.join("\n") };
+  } finally {
+    console.log = log;
+  }
+}
+
+test("a second task with the same dependencies skips the setup", { skip }, async () => {
+  const { root, git, registry, workspace, trees, id } = setup();
+  writeFileSync(join(root, ".gitignore"), ".weldon/\nnode_modules/\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "ignore deps");
+  const setupCommand = "mkdir -p node_modules && date +%s%N > node_modules/stamp";
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: setupCommand };
+  try {
+    await trees.createWorktree(id);
+    const first = (await runTool(workspace, "read_file", { path: "node_modules/stamp" })).trim();
+    assert.match(first, /^\d+$/);
+    assert.equal(listCaches(engine!, root).length, 1);
+
+    const other = registry.create("Otra tarea");
+    workspace.activeTaskId = other.meta.id;
+    names.push(containerName(root, other.meta.id));
+    await trees.createWorktree(other.meta.id);
+    const inProgress = registry.load(other.meta.id);
+    inProgress.meta.status = "in_progress";
+    registry.save(inProgress);
+    assert.equal((await runTool(workspace, "read_file", { path: "node_modules/stamp" })).trim(), first);
+    assert.match(
+      await runTool(workspace, "bash", { command: "git branch --show-current" }),
+      /weldon\/T-0002/,
+    );
+    assert.equal(
+      (await runTool(workspace, "bash", { command: "git branch" })).split("\n").filter(Boolean).length,
+      1,
+    );
+  } finally {
+    for (const name of names) engine!.call(["rm", "-f", name]);
+    for (const tag of listCaches(engine!, root)) removeImage(engine!, tag);
+  }
+});
+
+test("weldon sandbox lists, shows the log, exports and removes", { skip }, async () => {
+  const { root, workspace, trees, id, inProgress, audit } = setup();
+  await trees.createWorktree(id);
+  inProgress();
+  await runTool(workspace, "bash", { command: "echo hi > app.txt" });
+  const listed = capture(() => runSandboxCommand(["list"], root, audit));
+  assert.match(listed.out, /T-0001\s+running/);
+  assert.match(capture(() => runSandboxCommand(["prune"], root, audit)).out, /Nothing to remove/);
+  assert.match(capture(() => runSandboxCommand(["log", id], root, audit)).out, /0 .*echo hi > app\.txt/);
+  const tar = join(audit, "container.tar");
+  assert.equal(capture(() => runSandboxCommand(["export", id, tar], root, audit)).code, 0);
+  assert.ok(existsSync(tar));
+  assert.equal(capture(() => runSandboxCommand(["rm", id], root, audit)).code, 0);
+  assert.equal(containerState(engine!, containerName(root, id)), "missing");
+  assert.ok(existsSync(join(audit, id, "commands.jsonl")));
 });

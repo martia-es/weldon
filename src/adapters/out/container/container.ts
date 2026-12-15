@@ -17,12 +17,19 @@ export function containerState(engine: Engine, name: string): "missing" | "runni
 }
 
 /** Without capabilities, privileges, keys or mounted folders, and with limits. */
-export function createContainer(engine: Engine, name: string, image: string, base: string): void {
+export function createContainer(
+  engine: Engine,
+  name: string,
+  image: string,
+  { base, project, task }: { base: string; project: string; task: string },
+): void {
   if (engine.call(["network", "inspect", NETWORK]).code !== 0)
     succeed(engine.call(["network", "create", NETWORK]), "Creating the network");
   succeed(
     engine.call([
-      ...["run", "-d", "--name", name, "--label", `weldon.base=${base}`, "--network", NETWORK],
+      ...["run", "-d", "--name", name, "--network", NETWORK],
+      ...["--label", `weldon.base=${base}`, "--label", `weldon.project=${realpathSync(project)}`],
+      ...["--label", `weldon.task=${task}`],
       ...["--cap-drop", "ALL", "--security-opt", "no-new-privileges"],
       ...["--memory", "4g", "--cpus", "2", "--pids-limit", "1024"],
       ...[image, "tail", "-f", "/dev/null"],

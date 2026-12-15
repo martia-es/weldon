@@ -1,6 +1,6 @@
 // One container and branch per task, and its delivery once accepted. Run by the harness, never by the model.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deliverTask } from "../../../application/git/deliver-task.ts";
 import { startTaskWorktree } from "../../../application/git/start-task-worktree.ts";
@@ -9,7 +9,8 @@ import { isClosed, isFileAllowed, isTaskPath, type Task, writeScope } from "../.
 import type { Isolation } from "../../../ports/task-worktrees.ts";
 import { git, succeeds } from "../git/exec.ts";
 import { openPullRequest, remoteOf } from "../git/pull-request.ts";
-import { auditedFiles, auditedRunner, recorder } from "./audit.ts";
+import { auditedFiles, auditedRunner, auditFolder, recorder } from "./audit.ts";
+import { cacheKey, cacheTag, hasImage, saveCache } from "./cache.ts";
 import {
   baseOf,
   containerName,
@@ -26,10 +27,6 @@ import { containerRunner } from "./container-runner.ts";
 import { type Engine, findEngine, succeed } from "./engine.ts";
 import { buildImage } from "./image.ts";
 
-/** Where the audit of each task is kept. */
-export const auditFolder = (project: string, home = homedir()) =>
-  join(home, ".weldon", "audit", project.replace(/[/\\:]/g, "-"));
-
 /** Where the files left by the setup are listed. Inside Git's own folder, so they never show as a change. */
 const LEFTOVERS = `${WORK}/.git/weldon-setup.json`;
 
@@ -44,6 +41,9 @@ export function createContainerIsolation(
   const host = { runner: workspace.runner, repository: workspace.repository, files: workspace.files };
   const hostChanges = workspace.preexistingChanges;
   let using: string | undefined;
+  /** Containers started from a cached setup, and the cache to save for those that ran it. */
+  const fromCache = new Set<string>();
+  const toCache = new Map<string, string>();
 
   const leftovers = (name: string): Set<string> => {
     const result = docker.call(["exec", name, "cat", LEFTOVERS]);
@@ -79,23 +79,49 @@ export function createContainerIsolation(
     try {
       const bundle = join(temporary, "in.bundle");
       git(main, "bundle", "create", bundle, "HEAD", ...(hasBranch ? [`refs/heads/${branch}`] : []));
-      createContainer(docker, name, buildImage(docker, main), base);
+      const image = buildImage(docker, main);
+      // A branch that already has work may have changed the dependencies.
+      const tag =
+        workspace.methodology.setup && workspace.methodology.cache !== false && !hasBranch
+          ? cacheTag(cacheKey(docker, main, image, workspace.methodology.setup, base))
+          : undefined;
+      const cached = tag !== undefined && hasImage(docker, tag);
+      createContainer(docker, name, cached ? tag : image, { base, project: main, task: task.meta.id });
       succeed(docker.call(["cp", bundle, `${name}:/tmp/in.bundle`]), "Copying the project");
-      inside(docker, name, ["git", "clone", "-q", "/tmp/in.bundle", WORK]);
-      inside(docker, name, ["git", "checkout", "-q", ...(hasBranch ? [branch] : ["-b", branch])]);
-      // Commits need an author; nothing else of the user's Git configuration goes in.
-      const who = (key: string, fallback: string) => {
-        try {
-          return git(main, "config", key) || fallback;
-        } catch {
-          return fallback;
-        }
-      };
-      inside(docker, name, ["git", "config", "user.name", who("user.name", "Weldon")]);
-      inside(docker, name, ["git", "config", "user.email", who("user.email", "weldon@localhost")]);
-      // Nothing to push to from inside, and no path of this machine left behind.
-      inside(docker, name, ["git", "remote", "remove", "origin"]);
-      inside(docker, name, ["rm", "-f", "/tmp/in.bundle"]);
+      if (cached) {
+        fromCache.add(task.meta.id);
+        // What the setup left (dependencies) stays; the code is the one of this task.
+        const git = (...args: string[]) => inside(docker, name, ["git", ...args]);
+        git("checkout", "-q", "--detach");
+        git("fetch", "-q", "/tmp/in.bundle", "HEAD");
+        git("checkout", "-q", "-f", "--detach", "FETCH_HEAD");
+        inside(docker, name, [
+          "sh",
+          "-c",
+          "git for-each-ref --format='%(refname:short)' refs/heads | xargs -r -n1 git branch -D",
+        ]);
+        git("checkout", "-q", "-b", branch);
+        inside(docker, name, ["rm", "-f", "/tmp/in.bundle"]);
+      } else {
+        if (tag) toCache.set(task.meta.id, tag);
+        inside(docker, name, ["git", "clone", "-q", "/tmp/in.bundle", WORK]);
+        inside(docker, name, ["git", "checkout", "-q", ...(hasBranch ? [branch] : ["-b", branch])]);
+      }
+      if (!cached) {
+        // Commits need an author; nothing else of the user's Git configuration goes in.
+        const who = (key: string, fallback: string) => {
+          try {
+            return git(main, "config", key) || fallback;
+          } catch {
+            return fallback;
+          }
+        };
+        inside(docker, name, ["git", "config", "user.name", who("user.name", "Weldon")]);
+        inside(docker, name, ["git", "config", "user.email", who("user.email", "weldon@localhost")]);
+        // Nothing to push to from inside, and no path of this machine left behind.
+        inside(docker, name, ["git", "remote", "remove", "origin"]);
+        inside(docker, name, ["rm", "-f", "/tmp/in.bundle"]);
+      }
     } catch (error) {
       docker.call(["rm", "-f", name]);
       throw error;
@@ -138,11 +164,18 @@ export function createContainerIsolation(
     if (pending.length)
       return `\nKept container ${name} running: it has uncommitted changes (${pending.join(", ")}).`;
     stopContainer(docker, name);
-    return `\nThe container ${name} was stopped and is kept for inspection.`;
+    return `\nThe container ${name} was stopped and is kept: weldon sandbox shell ${id}`;
   };
   workspace.worktrees = { switchToActiveTaskFolder, removeWorktree };
 
   const prepare = async (folder: string, command: string, allowNetwork: boolean, signal?: AbortSignal) => {
+    const id = workspace.activeTaskId!;
+    // Already prepared by an earlier task with the same dependencies.
+    if (fromCache.delete(id)) {
+      using = undefined;
+      switchToActiveTaskFolder();
+      return;
+    }
     const { code, output } = await workspace.runner.run({
       argv: ["/bin/bash", "-c", command],
       cwd: folder,
@@ -165,6 +198,9 @@ export function createContainerIsolation(
       ["sh", "-c", `cat > ${LEFTOVERS}`],
       JSON.stringify(workspace.repository.uncommittedFiles(folder)),
     );
+    const cache = toCache.get(id);
+    if (cache) saveCache(docker, name, cache, main);
+    toCache.delete(id);
     using = undefined;
     switchToActiveTaskFolder();
   };

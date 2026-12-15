@@ -92,6 +92,7 @@ delivery: pr      # push and open a PR with `gh` on accept; "local" keeps the br
 setup: npm ci     # optional, prepares each new worktree
 network: setup    # none | setup | all
 sandbox: local    # local | container (see below)
+cache: true       # container only: reuse the setup between tasks with the same dependencies
 ```
 
 Sandboxed commands have no network beyond this machine (localhost works). With `network: setup`, the default, only the `setup` command may use it, until the task has commits; `all` lets every command, check and commit hook use it; `none` blocks it everywhere. The agent cannot change this setting.
@@ -102,7 +103,11 @@ Instead of the OS sandbox, each task gets a container (Docker or Podman, whichev
 
 When you accept, the commits are brought out and checked here: if they touch files outside the task, nothing is imported. The container is stopped and kept for inspection (`podman exec -it <name> bash`; the name is shown on delivery). Audit files are written outside the container, in `~/.weldon/audit/<project>/<task>/`: `commands.jsonl`, `changes.bundle`, `environment.json` and `files.txt`.
 
-Limits of this first version: before a task is approved (investigation) the work still runs on this machine under the OS sandbox; there is no image cache beyond the engine's own, so the `setup` runs again for every task; the task files stay in this project, not in the container; and `Dockerfile.weldon` is built with the project as context, so add a `.dockerignore` if it copies files. Needs `delivery: pr` or `local`.
+The `setup` runs once per set of dependencies: its result is saved as an image (keyed by the project, the environment, the `setup` command and the dependency files such as `package-lock.json`), and later tasks start from it. Set `cache: false` if your `setup` also builds code that changes between tasks.
+
+Inspect and clear what Weldon keeps with `weldon sandbox`: `list`, `shell T-0001` (a shell inside; not recorded), `log T-0001` (what was run and edited), `export T-0001` (the whole filesystem as a tar file, which can be large), `rm T-0001`, and `prune` (stopped containers and cached setups; add `--yes` to remove).
+
+Limits: before a task is approved only project files are read on this machine (commands, edits and commits exist only while building, and run in the container); the task files stay in this project, not in the container; and `Dockerfile.weldon` is built with the project as context, so add a `.dockerignore` if it copies files. Needs `delivery: pr` or `local`.
 
 The pull request description summarizes what was asked, what was decided, the acceptance criteria and the checks that passed. Secrets and local paths are filtered by pattern, which can miss some: review it before sharing.
 

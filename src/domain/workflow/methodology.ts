@@ -41,6 +41,8 @@ export interface Methodology {
   network?: NetworkAccess;
   /** Where the work of a task happens: this machine under the OS sandbox, or a container of its own. Defaults to "local". */
   sandbox?: SandboxKind;
+  /** With the container, reuse the result of `setup` between tasks with the same dependencies. Defaults to true. */
+  cache?: boolean;
   /** Model calls in one turn before the user is asked whether to continue. Defaults to 20. */
   max_steps?: number;
 }
@@ -92,7 +94,7 @@ function validateGates(gates: Gates, source: string): void {
 
 /** The optional settings must have one of the accepted values. */
 function validateSettings(
-  { delivery, network, max_steps, sandbox }: Partial<Methodology>,
+  { delivery, network, max_steps, sandbox, cache }: Partial<Methodology>,
   source: string,
 ): void {
   if (delivery !== undefined && !DELIVERIES.includes(delivery))
@@ -105,6 +107,8 @@ function validateSettings(
     throw new Error(
       `${source}: the container needs a branch to bring the work out, so "delivery" cannot be "none"`,
     );
+  if (cache !== undefined && typeof cache !== "boolean")
+    throw new Error(`${source}: "cache" must be true or false`);
   if (max_steps !== undefined && !(Number.isInteger(max_steps) && max_steps > 0))
     throw new Error(`${source}: "max_steps" must be a positive whole number`);
 }
@@ -118,7 +122,7 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
   validateSettings(data, source);
 
-  const { delivery, setup, network, max_steps, sandbox } = data;
+  const { delivery, setup, network, max_steps, sandbox, cache } = data;
   return {
     checks: data.checks ?? {},
     gates: data.gates,
@@ -128,6 +132,7 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
     ...(setup ? { setup } : {}),
     ...(network ? { network } : {}),
     ...(sandbox ? { sandbox } : {}),
+    ...(cache === undefined ? {} : { cache }),
     ...(max_steps ? { max_steps } : {}),
   };
 }
@@ -141,9 +146,10 @@ export function serializeMethodology({
   setup,
   network,
   sandbox,
+  cache,
   max_steps,
 }: Methodology): string {
-  return `---\n${stringify({ delivery, setup, network, sandbox, max_steps, checks, gates, types })}---\n${guidance}\n`;
+  return `---\n${stringify({ delivery, setup, network, sandbox, cache, max_steps, checks, gates, types })}---\n${guidance}\n`;
 }
 
 /**

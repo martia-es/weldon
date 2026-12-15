@@ -65,16 +65,20 @@ El entorno (`runner`, `repository`, `files`) pasa a tener una segunda implementa
 
 Este proyecto, Podman 5.6 en un Mac con Apple Silicon: molde base 3,4 s (Node ya descargado), dependencias 11 s, crear contenedor 0,2-0,3 s, copiar código 0,2 s. No se han medido los tests, varias tareas a la vez ni proyectos grandes.
 
-## Estado de la fase 1
+## Estado
 
-Hecho: contenedor por tarea con copia por clon, comandos, archivos y Git dentro, red cortada salvo el `setup`, importación de commits con comprobación de alcance, y auditoría (`commands.jsonl`, `changes.bundle`, `environment.json`, `files.txt`). Probado con Podman real en `test/container.test.ts`.
+**Fase 1, hecha:** contenedor por tarea con copia por clon, comandos, archivos y Git dentro, red cortada salvo el `setup`, importación de commits con comprobación de alcance, y auditoría (`commands.jsonl`, `changes.bundle`, `environment.json`, `files.txt`).
 
-Diferencias con lo propuesto: la investigación (antes de aprobar) sigue en el sandbox local; los archivos de tareas se quedan en el proyecto, no en el contenedor; no hay caché de dependencias, así que el `setup` se repite en cada tarea; el contenedor de investigación desechable, `weldon sandbox` y la foto completa quedan para la fase 2. Tiempos reales de la prueba automática: unos 6 s por tarea nueva (el motor tarda cerca de 0,6 s por comando en esta máquina).
+**Fase 2, hecha:** caché del `setup` como imagen (clave: proyecto, entorno, comando y archivos de dependencias), y `weldon sandbox` (`list`, `shell`, `log`, `export`, `rm`, `prune`). Probado con Podman real en `test/container.test.ts`.
+
+**Descartado:** el contenedor desechable para investigar. Antes de aprobar solo se leen archivos del proyecto; comandos, ediciones y commits solo existen en `in_progress`, que ya va al contenedor.
+
+Diferencias con lo propuesto: los archivos de tareas se quedan en el proyecto, no en el contenedor. Tiempos: una tarea nueva tardó entre 6 y 30 s en las pruebas automáticas, según la carga de la máquina (cerca de 0,6 s por comando al motor).
 
 ## Fases
 
-1. Comandos, archivos y Git dentro del contenedor, con `commands.jsonl` y vuelta de los commits.
-2. Caché de moldes, comandos `weldon sandbox` y resto de la auditoría.
+1. Comandos, archivos y Git dentro del contenedor, con `commands.jsonl` y vuelta de los commits. Hecha.
+2. Caché del `setup`, comandos `weldon sandbox` y resto de la auditoría. Hecha.
 3. Guía para la nube: instalar Weldon y el motor en un servidor.
 
 ## Fuera de la primera versión

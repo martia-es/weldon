@@ -1,9 +1,14 @@
 // What the agent did inside a task's container, written from outside by Weldon, where the container cannot reach it.
 import { appendFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CommandExecutor } from "../../../ports/process-executor.ts";
 import type { ProjectFiles } from "../../../ports/project-files.ts";
 import { redact } from "../telemetry/redaction.ts";
+
+/** Where the audit of each task of a project is kept. */
+export const auditFolder = (project: string, home = homedir()) =>
+  join(home, ".weldon", "audit", project.replace(/[/\\:]/g, "-"));
 
 export type Recorder = (entry: { type: string; [key: string]: unknown }) => void;
 
