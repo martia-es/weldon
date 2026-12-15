@@ -1,6 +1,6 @@
 # Diseño 07: un contenedor por tarea
 
-Estado: **Acordado** (2026-12-15). Nada de esto está programado.
+Estado: **Acordado** (2026-12-15). Fase 1 programada en la rama `feat/container-sandbox`.
 
 ## Objetivo
 
@@ -64,6 +64,12 @@ El entorno (`runner`, `repository`, `files`) pasa a tener una segunda implementa
 ## Tiempos medidos
 
 Este proyecto, Podman 5.6 en un Mac con Apple Silicon: molde base 3,4 s (Node ya descargado), dependencias 11 s, crear contenedor 0,2-0,3 s, copiar código 0,2 s. No se han medido los tests, varias tareas a la vez ni proyectos grandes.
+
+## Estado de la fase 1
+
+Hecho: contenedor por tarea con copia por clon, comandos, archivos y Git dentro, red cortada salvo el `setup`, importación de commits con comprobación de alcance, y auditoría (`commands.jsonl`, `changes.bundle`, `environment.json`, `files.txt`). Probado con Podman real en `test/container.test.ts`.
+
+Diferencias con lo propuesto: la investigación (antes de aprobar) sigue en el sandbox local; los archivos de tareas se quedan en el proyecto, no en el contenedor; no hay caché de dependencias, así que el `setup` se repite en cada tarea; el contenedor de investigación desechable, `weldon sandbox` y la foto completa quedan para la fase 2. Tiempos reales de la prueba automática: unos 6 s por tarea nueva (el motor tarda cerca de 0,6 s por comando en esta máquina).
 
 ## Fases
 

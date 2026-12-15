@@ -32,11 +32,11 @@ function projectFiles(dir: string, root = dir): string[] {
 }
 
 /** `git grep` is fast and skips what .gitignore does. `--no-index` also covers untracked files. */
-function search(root: string, pattern: string, limit: number): string[] {
+export function grepArguments(pattern: string, limit: number): string[] {
   const hidden = ["node_modules", ".git", ".weldon", ".env*"]
     .flatMap((name) => [`:(exclude,glob)**/${name}`, `:(exclude,glob)**/${name}/**`])
     .concat(`:(exclude)${TASKS_FOLDER}`);
-  const args = [
+  return [
     "grep",
     "--no-index",
     "--exclude-standard",
@@ -52,15 +52,10 @@ function search(root: string, pattern: string, limit: number): string[] {
     ".",
     ...hidden,
   ];
-  const { status, stdout, stderr, error } = spawnSync("git", args, {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 5_000_000,
-  });
-  // 1 means no matches. A search too broad for the buffer still returns its first matches.
-  const overflow = (error as NodeJS.ErrnoException | undefined)?.code === "ENOBUFS";
-  if (!overflow && status !== 0 && status !== 1)
-    throw new Error(`Search failed: ${stderr?.trim() || error?.message}`);
+}
+
+/** `path:line: content` for each match, at most `limit`. */
+export function parseGrep(stdout: string, limit: number): string[] {
   return stdout
     .split("\n")
     .filter(Boolean)
@@ -69,6 +64,19 @@ function search(root: string, pattern: string, limit: number): string[] {
       const [path, line, ...content] = match.split("\0");
       return `${path}:${line}: ${content.join("").slice(0, 200)}`;
     });
+}
+
+function search(root: string, pattern: string, limit: number): string[] {
+  const { status, stdout, stderr, error } = spawnSync("git", grepArguments(pattern, limit), {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 5_000_000,
+  });
+  // 1 means no matches. A search too broad for the buffer still returns its first matches.
+  const overflow = (error as NodeJS.ErrnoException | undefined)?.code === "ENOBUFS";
+  if (!overflow && status !== 0 && status !== 1)
+    throw new Error(`Search failed: ${stderr?.trim() || error?.message}`);
+  return parseGrep(stdout, limit);
 }
 
 /** Resolves a path to be written, rejecting escapes and Weldon or Git state. */

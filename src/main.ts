@@ -15,6 +15,7 @@ import { openTerminal, type Terminal } from "./adapters/in/cli/ui/terminal.ts";
 import { loadMethodology } from "./adapters/out/configuration/methodology-file.ts";
 import { projectSetup } from "./adapters/out/configuration/project-setup.ts";
 import { userSettings } from "./adapters/out/configuration/user-settings.ts";
+import { createContainerIsolation } from "./adapters/out/container/container-isolation.ts";
 import { createEnvironment } from "./adapters/out/environment.ts";
 import { createIsolation } from "./adapters/out/git/worktree.ts";
 import { activeModel, piCatalog } from "./adapters/out/models/pi-ai.ts";
@@ -113,8 +114,11 @@ function createFlow(
 ): TaskDecisionDependencies {
   const delivery = workspace.methodology.delivery ?? "pr";
   // Without a commit there is nothing to branch from.
+  if (workspace.methodology.sandbox === "container" && !currentCommit(workspace))
+    throw new Error("`sandbox: container` needs a Git repository with at least one commit");
+  const create = workspace.methodology.sandbox === "container" ? createContainerIsolation : createIsolation;
   const isolation =
-    delivery !== "none" && currentCommit(workspace) ? createIsolation(workspace, root, delivery) : undefined;
+    delivery !== "none" && currentCommit(workspace) ? create(workspace, root, delivery) : undefined;
 
   return {
     isolation,

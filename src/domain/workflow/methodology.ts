@@ -25,6 +25,9 @@ export type Delivery = (typeof DELIVERIES)[number];
 export const NETWORK_ACCESS = ["none", "setup", "all"] as const;
 export type NetworkAccess = (typeof NETWORK_ACCESS)[number];
 
+export const SANDBOXES = ["local", "container"] as const;
+export type SandboxKind = (typeof SANDBOXES)[number];
+
 export interface Methodology {
   checks: Record<string, string>;
   gates: Gates;
@@ -36,6 +39,8 @@ export interface Methodology {
   setup?: string;
   /** Which sandboxed commands may reach beyond this machine. Defaults to "setup". */
   network?: NetworkAccess;
+  /** Where the work of a task happens: this machine under the OS sandbox, or a container of its own. Defaults to "local". */
+  sandbox?: SandboxKind;
   /** Model calls in one turn before the user is asked whether to continue. Defaults to 20. */
   max_steps?: number;
 }
@@ -86,11 +91,20 @@ function validateGates(gates: Gates, source: string): void {
 }
 
 /** The optional settings must have one of the accepted values. */
-function validateSettings({ delivery, network, max_steps }: Partial<Methodology>, source: string): void {
+function validateSettings(
+  { delivery, network, max_steps, sandbox }: Partial<Methodology>,
+  source: string,
+): void {
   if (delivery !== undefined && !DELIVERIES.includes(delivery))
     throw new Error(`${source}: unknown delivery "${delivery}"`);
   if (network !== undefined && !NETWORK_ACCESS.includes(network))
     throw new Error(`${source}: unknown network "${network}"`);
+  if (sandbox !== undefined && !SANDBOXES.includes(sandbox))
+    throw new Error(`${source}: unknown sandbox "${sandbox}"`);
+  if (sandbox === "container" && delivery === "none")
+    throw new Error(
+      `${source}: the container needs a branch to bring the work out, so "delivery" cannot be "none"`,
+    );
   if (max_steps !== undefined && !(Number.isInteger(max_steps) && max_steps > 0))
     throw new Error(`${source}: "max_steps" must be a positive whole number`);
 }
@@ -104,7 +118,7 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
   for (const type of Object.values(data.types ?? {})) validateGates(type?.gates ?? {}, source);
   validateSettings(data, source);
 
-  const { delivery, setup, network, max_steps } = data;
+  const { delivery, setup, network, max_steps, sandbox } = data;
   return {
     checks: data.checks ?? {},
     gates: data.gates,
@@ -113,6 +127,7 @@ export function parseMethodology(text: string, source = "methodology.md"): Metho
     ...(delivery ? { delivery } : {}),
     ...(setup ? { setup } : {}),
     ...(network ? { network } : {}),
+    ...(sandbox ? { sandbox } : {}),
     ...(max_steps ? { max_steps } : {}),
   };
 }
@@ -125,9 +140,10 @@ export function serializeMethodology({
   delivery,
   setup,
   network,
+  sandbox,
   max_steps,
 }: Methodology): string {
-  return `---\n${stringify({ delivery, setup, network, max_steps, checks, gates, types })}---\n${guidance}\n`;
+  return `---\n${stringify({ delivery, setup, network, sandbox, max_steps, checks, gates, types })}---\n${guidance}\n`;
 }
 
 /**

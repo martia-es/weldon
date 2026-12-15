@@ -91,9 +91,18 @@ Each task is built on its own branch (`weldon/<id>-<title>`), starting from your
 delivery: pr      # push and open a PR with `gh` on accept; "local" keeps the branch; "none" builds in place
 setup: npm ci     # optional, prepares each new worktree
 network: setup    # none | setup | all
+sandbox: local    # local | container (see below)
 ```
 
 Sandboxed commands have no network beyond this machine (localhost works). With `network: setup`, the default, only the `setup` command may use it, until the task has commits; `all` lets every command, check and commit hook use it; `none` blocks it everywhere. The agent cannot change this setting.
+
+#### Container per task (`sandbox: container`)
+
+Instead of the OS sandbox, each task gets a container (Docker or Podman, whichever is running) with a copy of the last commit, never a mounted folder. Commands, edits, checks and commits happen inside; your model keys and files stay out. The container has no network except for the `setup` command (or always, with `network: all`). The environment comes from `Dockerfile.weldon` in the project, or from a default image with Node, Git and Bash.
+
+When you accept, the commits are brought out and checked here: if they touch files outside the task, nothing is imported. The container is stopped and kept for inspection (`podman exec -it <name> bash`; the name is shown on delivery). Audit files are written outside the container, in `~/.weldon/audit/<project>/<task>/`: `commands.jsonl`, `changes.bundle`, `environment.json` and `files.txt`.
+
+Limits of this first version: before a task is approved (investigation) the work still runs on this machine under the OS sandbox; there is no image cache beyond the engine's own, so the `setup` runs again for every task; the task files stay in this project, not in the container; and `Dockerfile.weldon` is built with the project as context, so add a `.dockerignore` if it copies files. Needs `delivery: pr` or `local`.
 
 The pull request description summarizes what was asked, what was decided, the acceptance criteria and the checks that passed. Secrets and local paths are filtered by pattern, which can miss some: review it before sharing.
 

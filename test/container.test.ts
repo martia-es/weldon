@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { containerName, containerState } from "../src/adapters/out/container/container.ts";
+import { createContainerIsolation } from "../src/adapters/out/container/container-isolation.ts";
+import { findEngine } from "../src/adapters/out/container/engine.ts";
+import { createEnvironment } from "../src/adapters/out/environment.ts";
+import { FileTaskRegistry } from "../src/adapters/out/tasks/task-files.ts";
+import { runTool } from "../src/application/agent/tools/tool-registry.ts";
+import type { Workspace } from "../src/application/workflow/workspace.ts";
+import { DEFAULT_METHODOLOGY, parseMethodology } from "../src/domain/workflow/methodology.ts";
+
+const engine = findEngine();
+const skip = engine ? false : "no Docker or Podman running";
+const names: string[] = [];
+
+function setup() {
+  const root = join(mkdtempSync(join(tmpdir(), "weldon-")), "app");
+  mkdirSync(root);
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
+  git(root, "init", "-q", "-b", "main");
+  git(root, "config", "user.name", "t");
+  git(root, "config", "user.email", "t@t");
+  writeFileSync(join(root, ".gitignore"), ".weldon/\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "start");
+  writeFileSync(join(root, "wip.txt"), "mine");
+  const registry = new FileTaskRegistry(root);
+  const workspace: Workspace = {
+    ...createEnvironment(),
+    root,
+    registry,
+    methodology: DEFAULT_METHODOLOGY,
+    sessionId: "s",
+    preexistingChanges: new Set(["wip.txt"]),
+  };
+  const task = registry.create("Añadir versión");
+  workspace.activeTaskId = task.meta.id;
+  const audit = join(root, "..", "audit");
+  const trees = createContainerIsolation(workspace, root, "local", { engine, audit });
+  names.push(containerName(root, task.meta.id));
+  const inProgress = () => {
+    const current = registry.load(task.meta.id);
+    current.meta.status = "in_progress";
+    registry.save(current);
+  };
+  return { root, git, registry, workspace, trees, id: task.meta.id, audit, inProgress };
+}
+
+after(() => {
+  for (const name of names) engine?.call(["rm", "-f", name]);
+});
+
+test("the task works on its own copy, in a container", { skip }, async () => {
+  const { root, workspace, trees, id, inProgress } = setup();
+  await trees.createWorktree(id);
+  inProgress();
+  assert.equal(workspace.root, "/work");
+  await runTool(workspace, "bash", { command: "echo hi > app.txt" });
+  assert.ok(!existsSync(join(root, "app.txt")), "the project on this machine is untouched");
+  assert.match(await runTool(workspace, "list_files", {}), /app\.txt/);
+  assert.doesNotMatch(await runTool(workspace, "list_files", {}), /wip\.txt/);
+  assert.equal(await runTool(workspace, "read_file", { path: "app.txt" }), "hi\n");
+  await assert.rejects(runTool(workspace, "read_file", { path: "../etc/passwd" }), /outside the project/);
+  await assert.rejects(runTool(workspace, "read_file", { path: "/etc/passwd" }), /outside the project/);
+});
+
+test("the container cannot see this machine or reach the network", { skip }, async () => {
+  const { workspace, trees, id, inProgress } = setup();
+  await trees.createWorktree(id);
+  inProgress();
+  assert.equal(
+    (await runTool(workspace, "bash", { command: "ls /Users 2>&1 || echo none" })).trim(),
+    "ls: /Users: No such file or directory\nnone",
+  );
+  assert.equal((await runTool(workspace, "bash", { command: "ls /sys/class/net" })).trim(), "lo");
+  assert.equal(
+    (await runTool(workspace, "bash", { command: "env | grep -ci 'key\\|token' || true" })).trim(),
+    "0",
+  );
+});
+
+test("commits come out only if they stay inside the task", { skip }, async () => {
+  const { root, git, registry, workspace, trees, id, inProgress, audit } = setup();
+  await trees.createWorktree(id);
+  inProgress();
+  const task = registry.load(id);
+  task.body = task.body.replace("## Files\n", "## Files\n- app.txt\n");
+  registry.save(task);
+  await runTool(workspace, "bash", { command: "echo hi > app.txt" });
+  assert.match(await runTool(workspace, "git_commit", { message: "work" }), /Committed/);
+  assert.equal(git(root, "log", "-1", "--format=%s"), "start");
+
+  assert.match(trees.deliver(id), /git merge weldon\/T-0001/);
+  assert.equal(git(root, "show", "weldon/T-0001-anadir-version:app.txt"), "hi");
+  assert.equal(workspace.root, root);
+  assert.equal(containerState(engine!, containerName(root, id)), "stopped");
+  const log = readFileSync(join(audit, id, "commands.jsonl"), "utf8");
+  assert.match(log, /echo hi > app\.txt/);
+  assert.ok(existsSync(join(audit, id, "changes.bundle")));
+  assert.match(readFileSync(join(audit, id, "files.txt"), "utf8"), /app\.txt/);
+});
+
+test("commits that touch files outside the task are not taken out", { skip }, async () => {
+  const { root, git, registry, workspace, trees, id, inProgress, audit } = setup();
+  await trees.createWorktree(id);
+  inProgress();
+  const task = registry.load(id);
+  task.body = task.body.replace("## Files\n", "## Files\n- app.txt\n");
+  registry.save(task);
+  // The agent's own checks are bypassed by committing with Git directly.
+  await runTool(workspace, "bash", { command: "echo x > other.txt && git add -A && git commit -qm sneaky" });
+  assert.match(trees.deliver(id), /outside the task \(other\.txt\)/);
+  assert.equal(git(root, "branch", "--list", "weldon/*"), "");
+  assert.ok(existsSync(join(audit, id, "changes.bundle")));
+});
+
+test("the container is cut off from the network unless the setup needs it", { skip }, async () => {
+  const { workspace, trees, id, inProgress } = setup();
+  workspace.methodology = { ...DEFAULT_METHODOLOGY, setup: "ls /sys/class/net > nets.txt" };
+  await trees.createWorktree(id);
+  inProgress();
+  assert.match(await runTool(workspace, "bash", { command: "cat nets.txt" }), /eth0/);
+  assert.equal((await runTool(workspace, "bash", { command: "ls /sys/class/net" })).trim(), "lo");
+});
+
+test("sandbox: container needs a branch to bring the work out", () => {
+  const text = (extra: string) => `---\ndelivery: none\n${extra}gates: {}\n---\n`;
+  assert.throws(() => parseMethodology(text("sandbox: container\n")), /needs a branch/);
+  assert.throws(() => parseMethodology(text("sandbox: vm\n")), /unknown sandbox/);
+  assert.equal(parseMethodology(text("sandbox: local\n")).sandbox, "local");
+});
