@@ -4,6 +4,33 @@ import type { ModelProvider } from "../../ports/language-model.ts";
 import type { TaskRepository } from "../../ports/task-repository.ts";
 import { type Attributes, attr, type Telemetry } from "../../ports/telemetry.ts";
 
+type Block = {
+  type?: string;
+  text?: string;
+  thinking?: string;
+  id?: string;
+  name?: string;
+  arguments?: unknown;
+};
+
+/**
+ * The model's reply as one GenAI `output message` (role + parts), the shape every backend reads.
+ * The provider's own blocks have no role and name their text differently, so a backend would show an empty reply.
+ */
+export function genAiOutput(content: unknown, finishReason: string) {
+  const blocks = (
+    Array.isArray(content) ? content : [{ type: "text", text: String(content ?? "") }]
+  ) as Block[];
+  const parts = blocks.flatMap((block): Record<string, unknown>[] => {
+    if (block.type === "text") return [{ type: "text", content: block.text ?? "" }];
+    if (block.type === "thinking") return [{ type: "reasoning", content: block.thinking ?? "" }];
+    if (block.type === "toolCall")
+      return [{ type: "tool_call", id: block.id, name: block.name, arguments: block.arguments }];
+    return [];
+  });
+  return [{ role: "assistant", parts, finish_reason: finishReason }];
+}
+
 export function observedProvider(provider: ModelProvider, telemetry: Telemetry): ModelProvider {
   return {
     contextWindow: provider.contextWindow,
@@ -28,7 +55,10 @@ export function observedProvider(provider: ModelProvider, telemetry: Telemetry):
                 [attr.finishReasons]: [message.stopReason],
                 [attr.costUsd]: cost.total,
               },
-              content: { [attr.outputMessages]: message.errorMessage ?? message.content },
+              content: {
+                [attr.outputMessages]:
+                  message.errorMessage ?? genAiOutput(message.content, message.stopReason),
+              },
             });
           }
           yield event;
