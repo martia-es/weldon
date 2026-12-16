@@ -71,6 +71,23 @@ test("the task works on its own copy, in a container", { skip }, async () => {
   await assert.rejects(runTool(workspace, "read_file", { path: "/etc/passwd" }), /outside the project/);
 });
 
+test("the container reports its creation and its commands carry its name", { skip }, async () => {
+  const { workspace, trees, id, inProgress } = setup();
+  const steps: { kind: string; name: string; attributes?: Record<string, unknown> }[] = [];
+  workspace.telemetry = {
+    start: (kind, name) => (result) => void steps.push({ kind, name, attributes: result?.attributes }),
+    close: async () => {},
+  };
+  await trees.createWorktree(id);
+  inProgress();
+  const created = steps.find((step) => step.name === "sandbox created");
+  assert.ok(created, "creating the container is reported");
+  assert.equal(created.attributes?.["weldon.sandbox.event"], "created");
+  assert.equal(created.attributes?.["container.name"], names.at(-1));
+  assert.match(String(created.attributes?.["container.id"]), /^[0-9a-f]{12,}$/);
+  assert.equal(workspace.sandboxName, names.at(-1), "the commands know which container they run in");
+});
+
 test("the container cannot see this machine or reach the network", { skip }, async () => {
   const { workspace, trees, id, inProgress } = setup();
   await trees.createWorktree(id);

@@ -54,7 +54,9 @@ Spans are `task …` (workflow events), `check <name>`, and the tool span of `ba
 | Commit | `task commit <hash>` | `vcs.ref.head.revision` |
 | Cost | model spans | `weldon.cost_usd` |
 
-Not reported yet: who made a transition (`actor`), `container.id`, and whether the commits were imported from the container.
+Sandbox life cycle: when a task's container is created, started again, stopped or kept running because it holds uncommitted work, Weldon sends a `task` step named `sandbox created|started|stopped|kept` with `weldon.sandbox.event`, `container.name` (the stable identity, one per task), `weldon.task.id` and, on creation, `container.id`, `container.image.name` and `weldon.sandbox.cached`. Every `bash` step run inside a container also carries `container.name`, so a backend can list the sandboxes and what ran in each.
+
+Not reported yet: who made a transition (`actor`), whether the commits were imported from the container, and a container removed with `weldon sandbox` (that command runs outside a session, so a backend sees the sandbox go quiet instead of a delete).
 
 Free text (reasons for rejecting or cancelling, command lines) is content: it follows `capture_content` and is masked like the rest.
 
@@ -66,6 +68,5 @@ Free text (reasons for rejecting or cancelling, command lines) is content: it fo
 
 ## Open questions
 
-- Is the container id known to the telemetry layer, or does it need to travel through the workspace?
+- The container name travels through `workspace.sandboxName`, set by the isolation adapter; `container.id` is only sent on creation.
 - Should a transition be its own span, or an attribute set when the task span closes? Today `observedRegistry` reports task changes.
-- Rename `vcs.repository.ref.revision` to `vcs.ref.head.revision` (a one-line change in `otlp.ts` and `memtrace.ts`).

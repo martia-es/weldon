@@ -16,16 +16,16 @@ export function containerState(engine: Engine, name: string): "missing" | "runni
   return result.stdout.trim() === "true" ? "running" : "stopped";
 }
 
-/** Without capabilities, privileges, keys or mounted folders, and with limits. */
+/** Without capabilities, privileges, keys or mounted folders, and with limits. Returns the container id. */
 export function createContainer(
   engine: Engine,
   name: string,
   image: string,
   { base, project, task }: { base: string; project: string; task: string },
-): void {
+): string {
   if (engine.call(["network", "inspect", NETWORK]).code !== 0)
     succeed(engine.call(["network", "create", NETWORK]), "Creating the network");
-  succeed(
+  return succeed(
     engine.call([
       ...["run", "-d", "--name", name, "--network", NETWORK],
       ...["--label", `weldon.base=${base}`, "--label", `weldon.project=${realpathSync(project)}`],
@@ -35,7 +35,7 @@ export function createContainer(
       ...[image, "tail", "-f", "/dev/null"],
     ]),
     "Creating the container",
-  );
+  ).trim();
 }
 
 export const startContainer = (engine: Engine, name: string) =>

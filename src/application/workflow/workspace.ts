@@ -31,6 +31,8 @@ export interface Workspace extends Project, Environment, Conversation {
   confirm?(question: string): Promise<boolean>;
   worktrees?: Worktrees;
   telemetry?: Telemetry;
+  /** Container the commands run in right now; set by the isolation, absent when they run on the host. */
+  sandboxName?: string;
 }
 
 /** Commit the work is on. */

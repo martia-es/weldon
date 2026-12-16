@@ -7,6 +7,7 @@ import { startTaskWorktree } from "../../../application/git/start-task-worktree.
 import { activeTask, type Workspace } from "../../../application/workflow/workspace.ts";
 import { isClosed, isFileAllowed, isTaskPath, type Task, writeScope } from "../../../domain/task/task.ts";
 import type { Isolation } from "../../../ports/task-worktrees.ts";
+import { attr } from "../../../ports/telemetry.ts";
 import { git, succeeds } from "../git/exec.ts";
 import { openPullRequest, remoteOf } from "../git/pull-request.ts";
 import { auditedFiles, auditedRunner, auditFolder, recorder } from "./audit.ts";
@@ -50,8 +51,29 @@ export function createContainerIsolation(
     return new Set<string>(result.code === 0 ? JSON.parse(result.stdout) : []);
   };
 
+  /** Tells the telemetry what happened to a container, so a backend can list the sandboxes and what became of each. */
+  const report = (
+    event: "created" | "started" | "stopped" | "kept",
+    name: string,
+    taskId: string,
+    more = {},
+  ) =>
+    workspace.telemetry?.start(
+      "task",
+      `sandbox ${event}`,
+    )({
+      attributes: {
+        [attr.sandboxEvent]: event,
+        [attr.sandboxKind]: "container",
+        [attr.containerName]: name,
+        [attr.taskId]: taskId,
+        ...more,
+      },
+    });
+
   const useHost = () => {
     Object.assign(workspace, host, { root: main, preexistingChanges: hostChanges });
+    workspace.sandboxName = undefined;
     using = undefined;
   };
 
@@ -64,6 +86,7 @@ export function createContainerIsolation(
     workspace.repository = containerRepository(docker, name, runner);
     workspace.files = auditedFiles(containerFiles(docker, name), record);
     workspace.root = WORK;
+    workspace.sandboxName = name;
     workspace.preexistingChanges = leftovers(name);
     using = id;
   };
@@ -86,7 +109,16 @@ export function createContainerIsolation(
           ? cacheTag(cacheKey(docker, main, image, workspace.methodology.setup, base))
           : undefined;
       const cached = tag !== undefined && hasImage(docker, tag);
-      createContainer(docker, name, cached ? tag : image, { base, project: main, task: task.meta.id });
+      const containerId = createContainer(docker, name, cached ? tag : image, {
+        base,
+        project: main,
+        task: task.meta.id,
+      });
+      report("created", name, task.meta.id, {
+        [attr.containerId]: containerId,
+        [attr.containerImage]: cached ? tag : image,
+        [attr.sandboxCached]: cached,
+      });
       succeed(docker.call(["cp", bundle, `${name}:/tmp/in.bundle`]), "Copying the project");
       if (cached) {
         fromCache.add(task.meta.id);
@@ -133,7 +165,10 @@ export function createContainerIsolation(
   const ensureContainer = (task: Task): string => {
     const name = containerName(main, task.meta.id);
     const state = containerState(docker, name);
-    if (state === "stopped") startContainer(docker, name);
+    if (state === "stopped") {
+      startContainer(docker, name);
+      report("started", name, task.meta.id);
+    }
     if (state === "missing") create(task, name);
     return WORK;
   };
@@ -161,9 +196,12 @@ export function createContainerIsolation(
     if (containerState(docker, name) === "stopped") startContainer(docker, name);
     const ignored = leftovers(name);
     const pending = uncommittedInContainer(docker, name, WORK).filter((file) => !ignored.has(file));
-    if (pending.length)
+    if (pending.length) {
+      report("kept", name, id, { [attr.changeFiles]: pending });
       return `\nKept container ${name} running: it has uncommitted changes (${pending.join(", ")}).`;
+    }
     stopContainer(docker, name);
+    report("stopped", name, id);
     return `\nThe container ${name} was stopped and is kept: weldon sandbox shell ${id}`;
   };
   workspace.worktrees = { switchToActiveTaskFolder, removeWorktree };

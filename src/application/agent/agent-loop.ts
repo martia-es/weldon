@@ -142,7 +142,7 @@ async function runToolCall(
       attributes: {
         [attr.operation]: "execute_tool",
         [attr.toolName]: toolCall.name,
-        ...(toolCall.name === "bash" && sandboxFacts(workspace.methodology, declined)),
+        ...(toolCall.name === "bash" && sandboxFacts(workspace.methodology, declined, workspace.sandboxName)),
       },
       content: { [attr.toolResult]: output },
     });
@@ -171,8 +171,9 @@ function textShownToUser(messages: Message[]): string {
 }
 
 /** How a command was isolated: what the user configured, and whether they refused to run it unisolated. */
-function sandboxFacts(methodology: Workspace["methodology"], declined: boolean) {
+function sandboxFacts(methodology: Workspace["methodology"], declined: boolean, container?: string) {
   return {
+    ...(container && { [attr.containerName]: container }),
     [attr.sandboxKind]: methodology.sandbox ?? "local",
     [attr.sandboxNetwork]: methodology.network ?? "setup",
     [attr.sandboxNetworkAllowed]: allowsNetwork(methodology),
