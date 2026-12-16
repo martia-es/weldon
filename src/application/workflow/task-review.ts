@@ -65,6 +65,7 @@ export async function runChecks(
         [attr.checkName]: check,
         [attr.checkCommand]: command,
         [attr.exitCode]: code,
+        ...(workspace.sandboxName && { [attr.containerName]: workspace.sandboxName }),
       },
       content: { [attr.toolResult]: output },
     });
